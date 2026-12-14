@@ -5,7 +5,10 @@ import { useAuth } from '../context/AuthContext';
 import { io } from 'socket.io-client';
 
 const ice = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
-const SOCKET_URL = (import.meta.env.VITE_API_URL || 'http://localhost:4000/api').replace(/\/api\/?$/, '');
+const API_BASE =
+  import.meta.env.VITE_API_URL ||
+  (import.meta.env.DEV ? 'http://localhost:4000/api' : '/api');
+const SOCKET_URL = API_BASE.replace(/\/api\/?$/, '');
 
 export default function WatchStream() {
   const { id } = useParams();

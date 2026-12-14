@@ -3,7 +3,10 @@ import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 
-const ORIGIN = (import.meta.env.VITE_API_URL || 'http://localhost:4000/api').replace(/\/api\/?$/, '');
+const API_BASE =
+  import.meta.env.VITE_API_URL ||
+  (import.meta.env.DEV ? 'http://localhost:4000/api' : '/api');
+const ORIGIN = API_BASE.replace(/\/api\/?$/, '');
 const slipUrl = (p) => !p ? '#' : (/^https?:/i.test(p) ? p : `${ORIGIN}/${String(p).replace(/^\/+/, '')}`);
 
 const NAV_GROUPS = [

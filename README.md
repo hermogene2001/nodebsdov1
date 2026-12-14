@@ -105,3 +105,14 @@ cp backend/.env.example backend/.env   # fill in real DB credentials
 docker compose up --build
 # frontend: http://localhost:8080  backend: http://localhost:4000/api
 ```
+
+## Vercel (frontend)
+The **frontend** (`frontend/`) is Vercel-ready (Vite build + SPA rewrites in `frontend/vercel.json`).
+
+1. In Vercel, **Add New Project** → import `hermogene2001/nodebsdov1`.
+2. Set **Root Directory** to `frontend`.
+3. Build settings (auto-detected): Build `npm run build`, Output `dist`.
+4. Add Environment Variable: `VITE_API_URL` = `https://<your-backend-host>/api`.
+5. Deploy.
+
+> The **backend** (NestJS + MySQL + Socket.IO + file uploads) is not a good fit for Vercel serverless as-is. Host it on a Node-friendly service (Railway/Render/Fly/VPS) with MySQL access, set `CORS_ORIGIN` to your Vercel domain, and point `VITE_API_URL` at it.

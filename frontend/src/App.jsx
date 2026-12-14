@@ -1,0 +1,390 @@
+import React, { useEffect, useState } from 'react';
+import { Routes, Route, Link, useNavigate, useParams, useLocation } from 'react-router-dom';
+import { api } from './api/client';
+import { useAuth } from './context/AuthContext';
+import SellerProducts from './pages/SellerProducts';
+import AdminPanel from './pages/AdminPanel';
+import SellerOrders from './pages/SellerOrders';
+import Inquiries from './pages/Inquiries';
+import LiveStreams from './pages/LiveStreams';
+import WatchStream from './pages/WatchStream';
+import SellerLive from './pages/SellerLive';
+import SellerBroadcast from './pages/SellerBroadcast';
+import SellerWallet from './pages/SellerWallet';
+import Addresses from './pages/Addresses';
+import Profile from './pages/Profile';
+
+function Nav() {
+  const { user, logout } = useAuth();
+  const nav = useNavigate();
+  const [menuOpen, setMenuOpen] = useState(false);
+  return (
+    <header className={`nav${menuOpen ? ' menu-open' : ''}`}>
+      <Link className="brand" to="/"><img className="brand-logo" src="/logo.jpg" alt="BSDO Ltd Buy and Sell"/><span>BSDO<span className="brand-light">SALE</span></span></Link>
+      <button className="menu-toggle" type="button" aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'} aria-expanded={menuOpen} aria-controls="site-navigation" onClick={()=>setMenuOpen(open=>!open)}><span>{menuOpen ? '×' : '☰'}</span><span className="menu-toggle-label">Menu</span></button>
+      <nav className="links" id="site-navigation" onClick={()=>setMenuOpen(false)}>
+        <Link to="/">Products</Link>
+        <Link to="/cart">Cart</Link>
+        <Link to="/live">Live</Link>
+        {user && <Link to="/orders">My Orders</Link>}
+        {user && <Link to="/inquiries">Inquiries</Link>}
+        {user && <Link to="/addresses">Addresses</Link>}
+        {user && <Link to="/profile">My Profile</Link>}
+        {user?.role === 'seller' && <><Link to="/seller">Seller</Link><Link to="/seller/products">My Products</Link><Link to="/seller/orders">Orders</Link><Link to="/seller/live">Go Live</Link><Link to="/seller/wallet">Wallet</Link></>}
+        {user?.role === 'admin' && <Link to="/admin">Admin</Link>}
+      </nav>
+      <div className="auth">
+        {user ? (
+          <>
+          <span className="user-greeting">Hi, {user.first_name}</span>
+            <button className="btn secondary" onClick={async () => { await logout(); nav('/'); }}>Logout</button>
+          </>
+        ) : (
+          <>
+            <Link className="btn secondary" to="/login">Login</Link>
+            <Link className="btn" to="/register">Register</Link>
+          </>
+        )}
+      </div>
+    </header>
+  );
+}
+
+function Home() {
+  const [products, setProducts] = useState([]);
+  const [categories, setCategories] = useState([]);
+  const [q, setQ] = useState('');
+  const [categoryId, setCategoryId] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const { user } = useAuth();
+  const load = async (query=q, selectedCategory=categoryId) => {
+    setLoading(true);
+    setLoadError('');
+    try {
+      const params = new URLSearchParams({ limit:'24' });
+      if (query) params.set('q', query);
+      if (selectedCategory) params.set('category_id', selectedCategory);
+      const r = await api(`/products/list?${params}`);
+      setProducts(r.data.products || []);
+    } catch (e) {
+      setLoadError(e.message || 'We could not load products right now. Please try again.');
+    } finally { setLoading(false); }
+  };
+  useEffect(() => {
+    load('', '');
+    api('/categories/list').then(r => setCategories((r.data.categories || []).filter(c => !c.status || c.status === 'active'))).catch(() => {});
+  }, []);
+  const selectCategory = (id) => { setCategoryId(id); load(q, id); };
+  return (
+    <div className="container">
+      <section className="hero">
+        <div className="hero-copy">
+          <span className="eyebrow"><span className="eyebrow-dot" /> LOCAL FINDS, GOOD FINDS</span>
+          <h1>Discover something<br/><em>worth keeping.</em></h1>
+          <p>Shop unique finds from independent sellers across Rwanda. Find your next favorite, all in one place.</p>
+          <div className="hero-actions"><a className="btn hero-shop-btn" href="#catalog">Explore the marketplace <span aria-hidden="true">↓</span></a><Link className="hero-live-link" to="/live"><span className="live-dot"/> Watch live shopping <span aria-hidden="true">↗</span></Link></div>
+        </div>
+        <form className="search" onSubmit={(e)=>{e.preventDefault(); load(q);}}>
+          <span className="search-icon" aria-hidden="true">⌕</span>
+          <input value={q} onChange={e=>setQ(e.target.value)} placeholder="What are you looking for?" />
+          <button className="btn" type="submit">Find items <span aria-hidden="true">↗</span></button>
+        </form>
+      </section>
+      <section className="category-section" aria-label="Shop by category">
+        <div className="section-heading"><div><span className="eyebrow">A GOOD PLACE TO START</span><h2>Explore by category</h2></div><span className="catalog-note">Find just what you have in mind.</span></div>
+        <div className="category-list">
+          <button className={`category-chip ${!categoryId ? 'selected' : ''}`} onClick={()=>selectCategory('')}><span className="category-icon">✳</span><span>Everything</span><span className="category-arrow">↗</span></button>
+          {categories.slice(0,7).map((c,i)=><button key={c.id} className={`category-chip ${String(categoryId)===String(c.id) ? 'selected' : ''}`} onClick={()=>selectCategory(String(c.id))}><span className="category-icon">{['⌂','✿','◈','▣','◇','♧','✦'][i%7]}</span><span>{c.name}</span><span className="category-arrow">↗</span></button>)}
+        </div>
+      </section>
+      <div className="trust-strip"><div><span className="trust-icon">◎</span><span><strong>Made for local discovery</strong><small>Shop from sellers across Rwanda</small></span></div><div><span className="trust-icon">♡</span><span><strong>Talk directly to sellers</strong><small>Ask questions before you order</small></span></div><div><span className="trust-icon">◉</span><span><strong>See products come to life</strong><small>Join a live shopping stream</small></span></div></div>
+      <section className="catalog-section" id="catalog">
+      <div className="catalog-heading"><div><span className="eyebrow">THE MARKETPLACE</span><h2>{categoryId ? categories.find(c=>String(c.id)===String(categoryId))?.name || 'Explore products' : q ? `Results for “${q}”` : 'Fresh from the community'}</h2></div><span className="catalog-note">{products.length} items to explore</span></div>
+      {loadError && <div className="catalog-error"><span>{loadError}</span><button className="btn secondary" onClick={()=>load()}>Try again</button></div>}
+      {loading ? <div className="loading-state"><span className="loader"/>Finding good things...</div> : (
+        <div className="grid">
+          {products.map(p => (
+            <Link to={`/products/${p.id}`} className="card product" key={p.id}>
+              <div className="imgwrap">
+                {p.image_url ? <img src={p.image_url.startsWith('http') ? p.image_url : `http://localhost:4000/${p.image_url.replace(/^\//,'')}`} alt={p.name} /> : <div className="placeholder">BSDO <span>✳</span></div>}
+                <span className="image-label">COMMUNITY PICK</span>
+              </div>
+              <div className="pbody">
+                <h3>{p.name}</h3>
+                <p className="seller-line"><span className="seller-avatar">{(p.store_name || p.seller_first_name || 'S').slice(0,1).toUpperCase()}</span>{p.store_name || `${p.seller_first_name||''} ${p.seller_last_name||''}`}</p>
+                <div className="product-bottom"><strong>{Number(p.price).toLocaleString()} <small>RWF</small></strong><span className="stock-line">{p.stock > 0 ? 'In stock' : 'Sold out'} <i /></span></div>
+              </div>
+            </Link>
+          ))}
+          {!products.length && <div className="empty-state"><span>✳</span><h3>No products found</h3><p>Try another search and see what turns up.</p></div>}
+        </div>
+      )}
+      </section>
+      <section className="how-section">
+        <div className="how-intro"><span className="eyebrow">SIMPLE BY DESIGN</span><h2>From browsing<br/><em>to yours.</em></h2><p>Discover something special and connect with the person behind it.</p><Link className="text-link" to="/">Start exploring <span>↗</span></Link></div>
+        <div className="how-steps"><article><span className="step-number">01</span><div className="step-icon">⌕</div><h3>Find your thing</h3><p>Browse local finds or search for exactly what you need.</p></article><article><span className="step-number">02</span><div className="step-icon">✉</div><h3>Connect with a seller</h3><p>Ask a question and get the details directly from the source.</p></article><article><span className="step-number">03</span><div className="step-icon">♡</div><h3>Make it yours</h3><p>Add it to your cart and keep track of your orders in one place.</p></article></div>
+      </section>
+      <section className="seller-banner"><div><span className="eyebrow">YOUR SHOP, YOUR WAY</span><h2>Have something good<br/>to share?</h2><p>Set up your seller account and bring your products to the BSDO community.</p></div><Link className="btn seller-cta" to={user?.role === 'seller' ? '/seller/products' : '/register'}>{user?.role === 'seller' ? 'Manage your products' : 'Start selling'} <span aria-hidden="true">↗</span></Link><span className="seller-spark" aria-hidden="true">✳</span></section>
+    </div>
+  );
+}
+
+function ProductDetail() {
+  const { id } = useParams();
+  const [p, setP] = useState(null);
+  const [msg, setMsg] = useState('');
+  const [inqMsg, setInqMsg] = useState('');
+  const [inqStatus, setInqStatus] = useState('');
+  const [inqLinkId, setInqLinkId] = useState(null);
+  const { user } = useAuth();
+  useEffect(() => { (async ()=>{ try{ const r=await api(`/products/detail?id=${id}`); setP(r.data.product);} catch(e){ setMsg(e.message);} })(); }, [id]);
+  const addToCart = async () => {
+    try { await api('/cart/add', { method:'POST', body: JSON.stringify({ product_id: Number(id), quantity: 1 }) }); setMsg('Added to cart.'); }
+    catch(e){ setMsg(e.message); }
+  };
+  const sendInquiry = async (e) => {
+    e.preventDefault();
+    setInqStatus('');
+    setInqLinkId(null);
+    try {
+      const r = await api('/inquiries/create', { method:'POST', body: JSON.stringify({ product_id: Number(id), subject: `Inquiry about ${p?.name || 'product'}`, message: inqMsg }) });
+      setInqMsg(''); setInqStatus('Inquiry sent.'); setInqLinkId(r.data.inquiry_id);
+    } catch(e){ setInqStatus(e.message); }
+  };
+  if (!p) return <div className="container"><p>{msg || 'Loading...'}</p></div>;
+  return (
+    <div className="container detail">
+      <div className="detail-img">{p.image_url ? <img src={p.image_url.startsWith('http') ? p.image_url : `http://localhost:4000/${p.image_url.replace(/^\//,'')}`} alt={p.name} /> : <div className="placeholder">No image</div>}</div>
+      <div>
+        <h1>{p.name}</h1>
+        <p className="muted">{p.store_name || ''}</p>
+        <p className="price">{Number(p.price).toLocaleString()} RWF</p>
+        <p>{p.description || 'No description.'}</p>
+        <p className="muted small">Stock: {p.stock} {p.city ? `| ${p.city}` : ''} {p.country ? `, ${p.country}` : ''}</p>
+        {user ? <button className="btn" onClick={addToCart}>Add to cart</button> : <Link className="btn" to="/login">Login to buy</Link>}
+        {msg && <p className="msg">{msg}</p>}
+        <hr style={{margin:'20px 0', border:'none', borderTop:'1px solid #e5e7eb'}} />
+        <h3>Ask the seller</h3>
+        {user ? (
+          <form onSubmit={sendInquiry} className="form" style={{padding:0,border:'none'}}>
+            <textarea value={inqMsg} onChange={e=>setInqMsg(e.target.value)} rows={3} placeholder="Write your question..." style={{padding:10,border:'1px solid #e5e7eb',borderRadius:8,font:'inherit'}} required />
+            <button className="btn secondary" type="submit">Send inquiry</button>
+            {inqStatus && <p className="msg">{inqStatus} {inqLinkId && <Link className="text-link" to={`/inquiries?inquiry=${inqLinkId}`}>View this conversation ↗</Link>}</p>}
+          </form>
+        ) : <p className="muted">Login to contact the seller.</p>}
+      </div>
+    </div>
+  );
+}
+
+function Login() {
+  const { login } = useAuth(); const nav = useNavigate();
+  const [email,setEmail]=useState(''); const [password,setPassword]=useState(''); const [err,setErr]=useState('');
+  return (
+    <div className="container narrow">
+      <h1>Login</h1>
+      <form className="form" onSubmit={async (e)=>{e.preventDefault(); setErr(''); try{ const r = await login(email,password); nav(r?.data?.user?.role === 'admin' ? '/admin' : '/'); } catch(e){ setErr(e.message);} }}>
+        <label>Email<input value={email} onChange={e=>setEmail(e.target.value)} type="email" required/></label>
+        <label>Password<input value={password} onChange={e=>setPassword(e.target.value)} type="password" required/></label>
+        {err && <p className="error">{err}</p>}
+        <button className="btn" type="submit">Login</button>
+      </form>
+      <p className="muted"><Link to="/forgot-password">Forgot password?</Link></p>
+    </div>
+  );
+}
+
+function ForgotPassword() {
+  const nav = useNavigate();
+  const [email,setEmail]=useState('');
+  const [token,setToken]=useState('');
+  const [password,setPassword]=useState('');
+  const [msg,setMsg]=useState('');
+  const [err,setErr]=useState('');
+  const request = async (e)=>{
+    e.preventDefault(); setErr(''); setMsg('');
+    try {
+      const r = await api('/auth/forgot-password', { method:'POST', body: JSON.stringify({ email }) });
+      setMsg(r.message || 'If the account exists, a reset token was created.');
+      if (r.data?.reset_token) setToken(r.data.reset_token);
+    } catch(e){ setErr(e.message); }
+  };
+  const reset = async (e)=>{
+    e.preventDefault(); setErr(''); setMsg('');
+    try {
+      await api('/auth/reset-password', { method:'POST', body: JSON.stringify({ token, new_password: password }) });
+      setMsg('Password reset successful. You can now log in.');
+      setTimeout(()=>nav('/login'), 1200);
+    } catch(e){ setErr(e.message); }
+  };
+  return (
+    <div className="container narrow">
+      <h1>Reset password</h1>
+      <form className="form" onSubmit={request}>
+        <label>Email<input value={email} onChange={e=>setEmail(e.target.value)} type="email" required/></label>
+        <button className="btn secondary" type="submit">Request reset token</button>
+      </form>
+      <form className="form" onSubmit={reset}>
+        <label>Reset token<input value={token} onChange={e=>setToken(e.target.value)} placeholder="Paste token" required/></label>
+        <label>New password<input value={password} onChange={e=>setPassword(e.target.value)} type="password" minLength={6} required/></label>
+        {msg && <p className="muted">{msg}</p>}
+        {err && <p className="error">{err}</p>}
+        <button className="btn" type="submit">Set new password</button>
+      </form>
+      <p className="muted"><Link to="/login">Back to login</Link></p>
+    </div>
+  );
+}
+
+function Register() {
+  const { register } = useAuth(); const nav = useNavigate();
+  const [form,setForm]=useState({first_name:'',last_name:'',email:'',password:'',confirm_password:'',role:'client'});
+  const [err,setErr]=useState('');
+  const set=(k)=>(e)=>setForm({...form,[k]:e.target.value});
+  return (
+    <div className="container narrow">
+      <h1>Register</h1>
+      <form className="form" onSubmit={async (e)=>{e.preventDefault(); setErr(''); try{ await register(form); nav('/'); } catch(e){ setErr(e.message);} }}>
+        <div className="two"><label>First name<input value={form.first_name} onChange={set('first_name')} required/></label><label>Last name<input value={form.last_name} onChange={set('last_name')} required/></label></div>
+        <label>Email<input value={form.email} onChange={set('email')} type="email" required/></label>
+        <label>Role<select value={form.role} onChange={set('role')}><option value="client">Client</option><option value="seller">Seller</option></select></label>
+        {form.role==='seller' && <><label>Store name<input value={form.store_name||''} onChange={set('store_name')} /></label><label>Business type<input value={form.business_type||''} onChange={set('business_type')} /></label></>}
+        <label>Password<input value={form.password} onChange={set('password')} type="password" required/></label>
+        <label>Confirm password<input value={form.confirm_password} onChange={set('confirm_password')} type="password" required/></label>
+        {err && <p className="error">{err}</p>}
+        <button className="btn" type="submit">Create account</button>
+      </form>
+    </div>
+  );
+}
+
+function Cart() {
+  const { user } = useAuth();
+  const [items,setItems]=useState([]); const [total,setTotal]=useState(0); const [msg,setMsg]=useState('');
+  const load = async ()=>{ try{ const r=await api('/cart/list'); setItems(r.data.cart_items||[]); setTotal(r.data.total_amount||0);} catch(e){ setMsg(e.message);} };
+  useEffect(()=>{ if(user) load(); },[user]);
+  const remove = async (product_id)=>{ await api('/cart/remove',{method:'POST', body: JSON.stringify({product_id})}); load(); };
+  const checkout = async ()=>{ try{ const r=await api('/orders/create',{method:'POST', body: JSON.stringify({items: items.map(i=>({product_id:i.product_id, quantity:i.quantity}))})}); setMsg(`Order placed: ${r.data.order.order_number}`); load(); } catch(e){ setMsg(e.message);} };
+  if (!user) return <div className="container"><p>Please <Link to="/login">login</Link> to view your cart.</p></div>;
+  return (
+    <div className="container">
+      <h1>Cart</h1>
+      {msg && <p className="msg">{msg}</p>}
+      {!items.length ? <p>Your cart is empty.</p> : (
+        <>
+          <table className="table"><thead><tr><th>Product</th><th>Price</th><th>Qty</th><th>Subtotal</th><th></th></tr></thead>
+            <tbody>{items.map(it=> (<tr key={it.id}><td>{it.name}</td><td>{Number(it.price).toLocaleString()}</td><td>{it.quantity}</td><td>{(Number(it.price)*it.quantity).toLocaleString()}</td><td><button className="btn secondary" onClick={()=>remove(it.product_id)}>Remove</button></td></tr>))}</tbody>
+          </table>
+          <div className="row end"><strong>Total: {Number(total).toLocaleString()} RWF</strong><button className="btn" onClick={checkout}>Place order</button></div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function Orders() {
+  const { user } = useAuth(); const [orders,setOrders]=useState([]); const [msg,setMsg]=useState('');
+  useEffect(()=>{ if(user) (async()=>{ try{ const r=await api('/orders/my'); setOrders(r.data.orders||[]);} catch(e){ setMsg(e.message);} })(); },[user]);
+  if (!user) return <div className="container"><p>Please login.</p></div>;
+  return <div className="container"><h1>My Orders</h1>{msg && <p className="error">{msg}</p>}
+    <table className="table"><thead><tr><th>Order #</th><th>Total</th><th>Status</th><th>Date</th></tr></thead>
+      <tbody>{orders.map(o=>(<tr key={o.id}><td>{o.order_number}</td><td>{Number(o.total_amount).toLocaleString()} RWF</td><td>{o.status}</td><td>{new Date(o.created_at).toLocaleString()}</td></tr>))}</tbody>
+    </table>
+  </div>;
+}
+
+function SellerDash() {
+  const { user } = useAuth(); const [data,setData]=useState(null); const [msg,setMsg]=useState('');
+  useEffect(()=>{ if(user) (async()=>{ try{ const r=await api('/seller/dashboard'); setData(r.data);} catch(e){ setMsg(e.message);} })(); },[user]);
+  if (!user) return <div className="container"><p>Please login.</p></div>;
+  return <div className="container"><h1>Seller Dashboard</h1>{msg && <p className="error">{msg}</p>}{data && <div className="stats"><div className="stat"><div className="num">{data.counts.products}</div><div className="muted">Products</div></div><div className="stat"><div className="num">{data.counts.orders}</div><div className="muted">Order items</div></div></div>}</div>;
+}
+
+function AdminDash() {
+  const { user } = useAuth(); const [data,setData]=useState(null); const [msg,setMsg]=useState('');
+  useEffect(()=>{ if(user) (async()=>{ try{ const r=await api('/admin/dashboard'); setData(r.data);} catch(e){ setMsg(e.message);} })(); },[user]);
+  if (!user) return <div className="container"><p>Please login.</p></div>;
+  return <div className="container"><h1>Admin Dashboard</h1>{msg && <p className="error">{msg}</p>}{data && <div className="stats">
+    <div className="stat"><div className="num">{data.counts.users}</div><div className="muted">Users</div></div>
+    <div className="stat"><div className="num">{data.counts.products}</div><div className="muted">Products</div></div>
+    <div className="stat"><div className="num">{data.counts.orders}</div><div className="muted">Orders</div></div>
+    <div className="stat"><div className="num">{data.counts.live_streams}</div><div className="muted">Live streams</div></div>
+  </div>}</div>;
+}
+
+export default function App() {
+  const location = useLocation();
+  const nav = useNavigate();
+  const { user } = useAuth();
+  const isAdmin = location.pathname === '/admin' || location.pathname.startsWith('/admin/');
+
+  // Admins land on the admin console instead of the customer storefront.
+  // "View storefront" links use /?browse=1, which flags the tab so admins can
+  // keep browsing the shop until they open the site in a fresh tab.
+  useEffect(() => {
+    if (location.pathname !== '/') return;
+    const params = new URLSearchParams(location.search);
+    if (params.has('browse')) {
+      try { sessionStorage.setItem('bsdo_browse_store', '1'); } catch {}
+      return;
+    }
+    if (user?.role === 'admin') {
+      let browsing = false;
+      try { browsing = sessionStorage.getItem('bsdo_browse_store') === '1'; } catch {}
+      if (!browsing) nav('/admin', { replace: true });
+    }
+  }, [user, location.pathname, location.search, nav]);
+
+  return (
+    <div className={isAdmin ? 'app app-admin' : 'app'}>
+      {!isAdmin && <Nav />}
+      <main>
+        <Routes>
+          <Route path="/" element={<Home />} />
+          <Route path="/products/:id" element={<ProductDetail />} />
+          <Route path="/login" element={<Login />} />
+          <Route path="/forgot-password" element={<ForgotPassword />} />
+          <Route path="/register" element={<Register />} />
+          <Route path="/cart" element={<Cart />} />
+          <Route path="/orders" element={<Orders />} />
+          <Route path="/inquiries" element={<Inquiries />} />
+          <Route path="/live" element={<LiveStreams />} />
+          <Route path="/live/:id" element={<WatchStream />} />
+          <Route path="/seller/live" element={<SellerLive />} />
+          <Route path="/seller/live/:id/broadcast" element={<SellerBroadcast />} />
+          <Route path="/seller/wallet" element={<SellerWallet />} />
+          <Route path="/addresses" element={<Addresses />} />
+          <Route path="/profile" element={<Profile />} />
+          <Route path="/seller" element={<SellerDash />} />
+          <Route path="/seller/products" element={<SellerProducts />} />
+          <Route path="/seller/orders" element={<SellerOrders />} />
+          <Route path="/admin" element={<AdminPanel />} />
+        </Routes>
+      </main>
+      {!isAdmin && <footer className="site-footer">
+        <div className="footer-main">
+          <div className="footer-brand-block">
+            <Link className="footer-brand" to="/"><img className="brand-logo" src="/logo.jpg" alt="BSDO Ltd Buy and Sell"/><span>BSDO<span className="brand-light">SALE</span></span></Link>
+            <p>Good finds, local makers, and a marketplace that brings Rwanda closer.</p>
+          </div>
+          <div className="footer-nav-block">
+            <span className="footer-label">EXPLORE</span>
+            <Link to="/">Shop products</Link>
+            <Link to="/live">Live shopping</Link>
+            <Link to="/cart">Your cart</Link>
+          </div>
+          <div className="footer-credit">
+            <span className="footer-label">MADE WITH PURPOSE</span>
+            <p>Designed and developed by</p>
+            <a href="https://hermogene.vercel.app/" target="_blank" rel="noreferrer">Hermonova Capital <span aria-hidden="true">↗</span></a>
+          </div>
+        </div>
+        <div className="footer-bottom">
+          <span>© {new Date().getFullYear()} BSDO Sale. All rights reserved.</span>
+          <span className="footer-location"><i /> Built for Rwanda</span>
+        </div>
+      </footer>}
+    </div>
+  );
+}

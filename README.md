@@ -1,0 +1,107 @@
+# BSDO Sale - Node.js (NestJS) + React Migration
+
+This workspace contains a **full-stack Node.js rewrite foundation** of the original PHP BSDO Sale project (`C:\xampp\htdocs\bsdosale`).
+
+## Stack (chosen)
+- **Backend:** Node.js + NestJS (REST API) + MySQL (`mysql2`)
+- **Frontend:** React (Vite)
+- **Database:** Existing MySQL schema (`bsdo_sale`) reused as-is, with small safe additions where needed (e.g. `cart_items` table)
+
+## What was migrated/implemented
+### Backend (`backend/`)
+- NestJS app with modular structure
+- MySQL connection to existing `bsdo_sale` database (`.env`)
+- Auth: register, login, logout, me (JWT, bcrypt) - compatible with existing `users` table
+- API endpoints (compatible with the original PHP API paths):
+  - `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`
+  - `GET /api/products/list`, `GET /api/products/detail?id=`
+  - `GET /api/categories/list`
+  - `GET /api/cart/list`, `POST /api/cart/add`, `POST /api/cart/remove`
+  - `POST /api/orders/create`, `GET /api/orders/my`
+  - `POST /api/inquiries/create`, `GET /api/inquiries/my`
+  - `GET /api/live_streams/list`
+  - `GET /api/seller/dashboard|products|orders|inquiries` (role-protected)
+  - `GET /api/admin/dashboard|users` (role-protected)
+  - `GET /api/health`
+- Static serving of existing uploads (`UPLOADS_DIR`)
+
+### Frontend (`frontend/`)
+- React + Vite SPA
+- Pages: product listing/search, product detail, login, register, cart, checkout, my orders, seller dashboard, admin dashboard
+- JWT auth stored in localStorage, role-aware navigation
+
+## Database note
+- The existing MySQL schema is kept.
+- A small compatibility table was added: `cart_items` (the original PHP cart was session-based; the Node/React app uses a DB-backed cart).
+- Adjust other tables/queries as you migrate remaining PHP features.
+
+## How to run
+### 1) Backend
+```bash
+cd backend
+cp .env.example .env   # adjust DB credentials if needed
+npm install
+npm run start:dev
+```
+API runs on `http://localhost:4000/api`.
+
+### 2) Frontend
+```bash
+cd frontend
+npm install
+npm run dev
+```
+Frontend runs on `http://localhost:5173`.
+
+## What still needs to be ported (from PHP)
+The original PHP app is large. These areas still need full migration into NestJS/React:
+- Full seller/admin CRUD pages (products, categories, carousel, payment channels/slips, withdrawals, referrals)
+- Product creation/editing with image upload (frontend + NestJS upload endpoints)
+- Inquiry chat/messages, notifications, read/unread flows
+- Live streaming full flow (start/stop stream, WebRTC signaling, RTMP/HLS integration, viewer/chat)
+- Orders admin/seller status management, shipping addresses
+- Referral/wallet/withdrawal flows
+- Social/support links, settings, ads, FAQ/static pages
+- Android/iOS API parity testing against the mobile apps
+
+## Migration approach
+- Keep MySQL schema as source of truth.
+- Port remaining PHP endpoints into NestJS modules under `backend/src/modules/`.
+- Port PHP pages into React pages under `frontend/src/pages/`.
+- Reuse the existing `node-media-server`/RTMP streaming component for live streaming.
+
+## Update (next step completed)
+- Added **image upload** endpoint: POST /api/uploads/image (multipart, JWT-protected) -> saves into existing uploads dir.
+- Added **product CRUD** for sellers/admin: GET /api/products/mine, POST /api/products, PUT /api/products/:id, DELETE /api/products/:id.
+- Added **category CRUD** for admin: POST/PUT/DELETE /api/categories/:id.
+- Frontend: added Seller "My Products" page (/seller/products) with create/edit/delete + image upload.
+
+Next recommended steps: inquiry chat/messages (real-time), live stream start/stop + WebRTC signaling in NestJS, order status management, admin management pages (categories/users/products/orders).
+
+## Update (hardening + remaining flows)
+- **Security:** `helmet`, global rate limiting (`@nestjs/throttler`), tighter CORS, per-route auth throttling, and a global exception filter returning a consistent `{ success: false, message, error, statusCode, path }` shape.
+- **Validation:** DTO validation applied to auth, cart, orders, addresses, withdrawals, products, categories, inquiries, live streams, payment slips, carousel, social links, support links, and settings.
+- **Transactions:** Order creation (row locking + stock checks) and admin withdrawal approval run in DB transactions.
+- **Password reset:** `POST /api/auth/forgot-password` and `POST /api/auth/reset-password` (token hashed in `password_resets`, 30-minute expiry, single use). Frontend page at `/forgot-password`.
+- **Payment slips:** sellers can upload a slip image + amount from the Wallet page; admins can review slips, open the image, and set `pending|verified|rejected`.
+- **Admin CRUD UI:** carousel, social links, support links, settings, categories, channels, slips, withdrawals, users, and orders are all manageable in `/admin`. The admin console uses its own full-screen layout (dark sidebar, dedicated top bar, dashboard) with its own styling, separate from the customer and seller views. Signing in as an admin lands on `/admin` (not the storefront); `View storefront` opens `/?browse=1` to keep shopping in the same tab.
+- **WebSocket auth:** Socket.IO `/live` validates a JWT from `auth.token` when present; chat uses the authenticated user id.
+- **Mobile/API contract:** list endpoints now include legacy top-level keys (`products`, `categories`, `cart_items`, `streams`, `pagination`, `product`, `total_items`) alongside the nested `data.*` shape; `products/list` also accepts legacy `search`, `category`, `location`, `min_price`, `max_price` params; successful POSTs return HTTP 200.
+- **Tests:** `backend/scripts/api-smoke.js`, `backend/scripts/password-reset-flow.js`, `backend/scripts/contract-flow.js`.
+- **Migrations/indexes:** `backend/sql/migrations.sql` (cart table, password resets, suggested indexes).
+- **Deployment:** `backend/Dockerfile`, `frontend/Dockerfile`, `frontend/nginx.conf`, `docker-compose.yml`, `.env.example` files, and root `.gitignore`.
+
+## Run the checks
+```bash
+cd backend
+node scripts/api-smoke.js
+node scripts/password-reset-flow.js
+node scripts/contract-flow.js
+```
+
+## Docker (reference)
+```bash
+cp backend/.env.example backend/.env   # fill in real DB credentials
+docker compose up --build
+# frontend: http://localhost:8080  backend: http://localhost:4000/api
+```

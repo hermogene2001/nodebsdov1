@@ -1,0 +1,33 @@
+# BSDO Sale — production compose (reference)
+# MySQL is expected to already exist (existing bsdo_sale schema).
+# Copy backend/.env.example to backend/.env and fill in the real DB credentials.
+services:
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    env_file:
+      - ./backend/.env
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      # In container deployments, mount the legacy uploads directory or a volume here
+      UPLOADS_DIR: /app/uploads
+      CORS_ORIGIN: http://localhost:8080
+    ports:
+      - "4000:4000"
+    volumes:
+      - uploads:/app/uploads
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: /api
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "8080:80"
+
+volumes:
+  uploads:

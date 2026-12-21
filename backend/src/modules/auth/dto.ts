@@ -1,6 +1,10 @@
-import { IsEmail, IsIn, IsOptional, IsString, MinLength } from 'class-validator';
+import { IsBoolean, IsEmail, IsIn, IsOptional, IsString, MinLength } from 'class-validator';
 
 export class RegisterDto {
+  @IsBoolean() terms_accepted: boolean;
+  @IsBoolean() privacy_acknowledged: boolean;
+  @IsString() @IsIn(['2026-12-19']) terms_version: string;
+  @IsString() @IsIn(['2026-12-19']) privacy_version: string;
   @IsString() first_name: string;
   @IsString() last_name: string;
   @IsEmail() email: string;

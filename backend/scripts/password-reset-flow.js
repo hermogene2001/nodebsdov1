@@ -9,7 +9,7 @@ const email = `smoke_${Date.now()}@example.com`;
 const oldPass = 'password123';
 const newPass = 'newpassword456';
 (async () => {
-  let r = await req('/auth/register', { method:'POST', body: JSON.stringify({ first_name:'Smoke', last_name:'Test', email, password: oldPass, confirm_password: oldPass, role:'client' }) });
+  let r = await req('/auth/register', { method:'POST', body: JSON.stringify({ first_name:'Smoke', last_name:'Test', email, password: oldPass, confirm_password: oldPass, terms_accepted:true, privacy_acknowledged:true, terms_version:'2026-12-19', privacy_version:'2026-12-19', role:'client' }) });
   console.log('register', r.status, r.json?.success);
   r = await req('/auth/forgot-password', { method:'POST', body: JSON.stringify({ email }) });
   console.log('forgot', r.status, r.json?.success, !!r.json?.data?.reset_token);

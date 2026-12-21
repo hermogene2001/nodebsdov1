@@ -29,7 +29,6 @@ export default function SellerLive() {
   if (!user) return <div className="container"><p>Please login.</p></div>;
   return (
     <div className="container">
-      <h1>Go Live (Seller)</h1>
       {msg && <p className="msg">{msg}</p>}
       {err && <p className="error">{err}</p>}
       <form className="form" onSubmit={start} style={{marginBottom:20}}>

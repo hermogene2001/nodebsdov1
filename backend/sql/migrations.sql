@@ -23,6 +23,47 @@ CREATE TABLE IF NOT EXISTS password_resets (
   INDEX idx_pr_token_hash (token_hash)
 );
 
+-- Record the terms version accepted when a consumer submits an order.
+CREATE TABLE IF NOT EXISTS order_consents (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  order_id INT NOT NULL,
+  user_id INT NOT NULL,
+  terms_version VARCHAR(32) NOT NULL,
+  consented_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uniq_order_consent (order_id),
+  INDEX idx_order_consent_user (user_id)
+);
+
+-- Record the legal notices acknowledged when a user creates an account.
+CREATE TABLE IF NOT EXISTS account_consents (
+  user_id INT PRIMARY KEY,
+  terms_version VARCHAR(32) NOT NULL,
+  privacy_version VARCHAR(32) NOT NULL,
+  accepted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Keep a versioned record of sellers' listing accuracy and image rights confirmations.
+CREATE TABLE IF NOT EXISTS product_rights_acceptances (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  product_id INT NOT NULL,
+  user_id INT NOT NULL,
+  rights_version VARCHAR(32) NOT NULL,
+  accepted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_rights_product (product_id),
+  INDEX idx_rights_user (user_id)
+);
+
+-- Record buyer confirmation before sending an inquiry and account details to a seller.
+CREATE TABLE IF NOT EXISTS inquiry_consents (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  inquiry_id INT NOT NULL,
+  user_id INT NOT NULL,
+  consent_version VARCHAR(32) NOT NULL,
+  consented_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uniq_inquiry_consent (inquiry_id),
+  INDEX idx_inquiry_consent_user (user_id)
+);
+
 -- Suggested indexes (adjust names if they already exist)
 -- CREATE INDEX idx_products_status_created ON products(status, created_at);
 -- CREATE INDEX idx_products_seller ON products(seller_id);

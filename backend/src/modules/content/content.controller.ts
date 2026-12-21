@@ -48,7 +48,7 @@ export class ContentController {
   async setSetting(@Param('key') key: string, @Body() b: SettingDto) {
     await this.db.execute(
       `INSERT INTO settings (setting_key, setting_value, description) VALUES (?, ?, ?)
-       ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value), description=COALESCE(VALUES(description), description)`,
+       ON CONFLICT (setting_key) DO UPDATE SET setting_value=EXCLUDED.setting_value, description=COALESCE(EXCLUDED.description, settings.description)`,
       [key, b.value ?? b.setting_value ?? '', b.description || null]
     );
     return { success: true };

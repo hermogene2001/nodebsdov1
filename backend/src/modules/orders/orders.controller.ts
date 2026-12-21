@@ -1,4 +1,4 @@
-﻿import { Body, Controller, Get, HttpCode, HttpStatus, Param, Put, Post, Query, UseGuards, ForbiddenException } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, Put, Post, Query, UseGuards, ForbiddenException } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators';
 import { Roles } from '../auth/decorators';
@@ -89,6 +89,9 @@ export class OrdersController {
     } else if (body.product_id) {
       items = [{ product_id: Number(body.product_id), quantity: Math.max(1, Number(body.quantity || 1)) }];
     }
+    if (body.terms_accepted !== true || body.terms_version !== '2026-12-19') {
+      throw new ForbiddenException('Please accept the current terms before placing your order.');
+    }
     if (!items.length) return { success: false, message: 'No items provided' };
 
     const ids = items.map((i) => i.product_id);
@@ -112,6 +115,10 @@ export class OrdersController {
         [user.id, orderNumber, total.toFixed(2), 'pending']
       );
       const orderId = orderRes.insertId;
+      await conn.execute(
+        'INSERT INTO order_consents (order_id, user_id, terms_version, consented_at) VALUES (?, ?, ?, CURRENT_TIMESTAMP)',
+        [orderId, user.id, body.terms_version]
+      );
 
       for (const it of items) {
         const p: any = map.get(it.product_id);

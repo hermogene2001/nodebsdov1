@@ -1,4 +1,4 @@
-﻿import { IsIn, IsInt, IsNumber, IsOptional, IsString, Min } from 'class-validator';
+import { IsBoolean, IsIn, IsInt, IsNumber, IsOptional, IsString, Min } from 'class-validator';
 import { Type } from 'class-transformer';
 
 export class CartAddDto {
@@ -10,6 +10,8 @@ export class CartRemoveDto {
   @IsOptional() @Type(() => Number) @IsInt() cart_item_id?: number;
 }
 export class OrderCreateDto {
+  @IsBoolean() terms_accepted: boolean;
+  @IsString() @IsIn(['2026-12-19']) terms_version: string;
   @IsOptional() @Type(() => Number) @IsInt() product_id?: number;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) quantity?: number;
   @IsOptional() items?: Array<{ product_id: number; quantity?: number }>;
@@ -34,6 +36,8 @@ export class ChangePasswordDto {
 
 
 export class InquiryCreateDto {
+  @IsBoolean() consent_confirmed: boolean;
+  @IsString() @IsIn(['2026-12-19']) consent_version: string;
   @Type(() => Number) @IsInt() @Min(1) product_id: number;
   @IsString() subject: string;
   @IsString() message: string;
@@ -56,6 +60,8 @@ export class LiveChatDto {
 
 
 export class ProductUpsertDto {
+  @IsBoolean() rights_confirmed: boolean;
+  @IsString() @IsIn(['2026-12-19']) rights_version: string;
   @IsOptional() @IsString() name?: string;
   @IsOptional() @IsString() description?: string;
   @IsOptional() @IsString() image_url?: string;

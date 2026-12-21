@@ -58,7 +58,6 @@ export default function SellerWallet() {
   if(!user) return <div className="container"><p>Please login.</p></div>;
   return (
     <div className="container">
-      <h1>Wallet / Referrals / Withdrawals</h1>
       {msg && <p className="msg">{msg}</p>}
       {err && <p className="error">{err}</p>}
       <div className="stats" style={{marginBottom:20}}>

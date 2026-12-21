@@ -13,6 +13,9 @@ import SellerBroadcast from './pages/SellerBroadcast';
 import SellerWallet from './pages/SellerWallet';
 import Addresses from './pages/Addresses';
 import Profile from './pages/Profile';
+import LegalPages from './pages/LegalPages';
+import CookieConsent, { openCookieSettings } from './components/CookieConsent';
+import SellerLayout from './components/SellerLayout';
 
 function Nav() {
   const { user, logout } = useAuth();
@@ -20,7 +23,7 @@ function Nav() {
   const [menuOpen, setMenuOpen] = useState(false);
   return (
     <header className={`nav${menuOpen ? ' menu-open' : ''}`}>
-      <Link className="brand" to="/"><img className="brand-logo" src="/logo.jpg" alt="BSDO Ltd Buy and Sell"/><span>BSDO<span className="brand-light">SALE</span></span></Link>
+      <Link className="brand" to="/"><img className="brand-logo" src="/logo.jpg" alt="BSDO Sale home"/><span>BSDO<span className="brand-light">SALE</span></span></Link>
       <button className="menu-toggle" type="button" aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'} aria-expanded={menuOpen} aria-controls="site-navigation" onClick={()=>setMenuOpen(open=>!open)}><span>{menuOpen ? '×' : '☰'}</span><span className="menu-toggle-label">Menu</span></button>
       <nav className="links" id="site-navigation" onClick={()=>setMenuOpen(false)}>
         <Link to="/">Products</Link>
@@ -30,7 +33,7 @@ function Nav() {
         {user && <Link to="/inquiries">Inquiries</Link>}
         {user && <Link to="/addresses">Addresses</Link>}
         {user && <Link to="/profile">My Profile</Link>}
-        {user?.role === 'seller' && <><Link to="/seller">Seller</Link><Link to="/seller/products">My Products</Link><Link to="/seller/orders">Orders</Link><Link to="/seller/live">Go Live</Link><Link to="/seller/wallet">Wallet</Link></>}
+        {user?.role === 'seller' && <Link to="/seller">Seller studio</Link>}
         {user?.role === 'admin' && <Link to="/admin">Admin</Link>}
       </nav>
       <div className="auth">
@@ -87,7 +90,7 @@ function Home() {
         </div>
         <form className="search" onSubmit={(e)=>{e.preventDefault(); load(q);}}>
           <span className="search-icon" aria-hidden="true">⌕</span>
-          <input value={q} onChange={e=>setQ(e.target.value)} placeholder="What are you looking for?" />
+          <input aria-label="Search products" value={q} onChange={e=>setQ(e.target.value)} placeholder="What are you looking for?" />
           <button className="btn" type="submit">Find items <span aria-hidden="true">↗</span></button>
         </form>
       </section>
@@ -108,7 +111,6 @@ function Home() {
             <Link to={`/products/${p.id}`} className="card product" key={p.id}>
               <div className="imgwrap">
                 {p.image_url ? <img src={p.image_url.startsWith('http') ? p.image_url : `http://localhost:4000/${p.image_url.replace(/^\//,'')}`} alt={p.name} /> : <div className="placeholder">BSDO <span>✳</span></div>}
-                <span className="image-label">COMMUNITY PICK</span>
               </div>
               <div className="pbody">
                 <h3>{p.name}</h3>
@@ -137,6 +139,7 @@ function ProductDetail() {
   const [inqMsg, setInqMsg] = useState('');
   const [inqStatus, setInqStatus] = useState('');
   const [inqLinkId, setInqLinkId] = useState(null);
+  const [inquiryConsent, setInquiryConsent] = useState(false);
   const { user } = useAuth();
   useEffect(() => { (async ()=>{ try{ const r=await api(`/products/detail?id=${id}`); setP(r.data.product);} catch(e){ setMsg(e.message);} })(); }, [id]);
   const addToCart = async () => {
@@ -148,7 +151,7 @@ function ProductDetail() {
     setInqStatus('');
     setInqLinkId(null);
     try {
-      const r = await api('/inquiries/create', { method:'POST', body: JSON.stringify({ product_id: Number(id), subject: `Inquiry about ${p?.name || 'product'}`, message: inqMsg }) });
+      const r = await api('/inquiries/create', { method:'POST', body: JSON.stringify({ product_id: Number(id), subject: `Inquiry about ${p?.name || 'product'}`, message: inqMsg, consent_confirmed: inquiryConsent, consent_version: '2026-12-19' }) });
       setInqMsg(''); setInqStatus('Inquiry sent.'); setInqLinkId(r.data.inquiry_id);
     } catch(e){ setInqStatus(e.message); }
   };
@@ -168,8 +171,9 @@ function ProductDetail() {
         <h3>Ask the seller</h3>
         {user ? (
           <form onSubmit={sendInquiry} className="form" style={{padding:0,border:'none'}}>
-            <textarea value={inqMsg} onChange={e=>setInqMsg(e.target.value)} rows={3} placeholder="Write your question..." style={{padding:10,border:'1px solid #e5e7eb',borderRadius:8,font:'inherit'}} required />
-            <button className="btn secondary" type="submit">Send inquiry</button>
+            <div className="consent-check"><span>Your message and account name will be shared with this seller to answer your question.</span><input type="checkbox" aria-label="I agree to share my message and account name with this seller" checked={inquiryConsent} onChange={e=>setInquiryConsent(e.target.checked)} required /></div>
+            <label>Message to seller<textarea aria-label="Message to seller" value={inqMsg} onChange={e=>setInqMsg(e.target.value)} rows={3} placeholder="Write your question..." required /></label>
+            <button className="btn secondary" type="submit" disabled={!inquiryConsent}>Send inquiry to seller</button>
             {inqStatus && <p className="msg">{inqStatus} {inqLinkId && <Link className="text-link" to={`/inquiries?inquiry=${inqLinkId}`}>View this conversation ↗</Link>}</p>}
           </form>
         ) : <p className="muted">Login to contact the seller.</p>}
@@ -184,7 +188,7 @@ function Login() {
   return (
     <div className="container narrow">
       <h1>Login</h1>
-      <form className="form" onSubmit={async (e)=>{e.preventDefault(); setErr(''); try{ const r = await login(email,password); nav(r?.data?.user?.role === 'admin' ? '/admin' : '/'); } catch(e){ setErr(e.message);} }}>
+      <form className="form" onSubmit={async (e)=>{e.preventDefault(); setErr(''); try{ const r = await login(email,password); const role = r?.data?.user?.role; nav(role === 'admin' ? '/admin' : role === 'seller' ? '/seller' : '/'); } catch(e){ setErr(e.message);} }}>
         <label>Email<input value={email} onChange={e=>setEmail(e.target.value)} type="email" required/></label>
         <label>Password<input value={password} onChange={e=>setPassword(e.target.value)} type="password" required/></label>
         {err && <p className="error">{err}</p>}
@@ -241,19 +245,21 @@ function Register() {
   const { register } = useAuth(); const nav = useNavigate();
   const [form,setForm]=useState({first_name:'',last_name:'',email:'',password:'',confirm_password:'',role:'client'});
   const [err,setErr]=useState('');
+  const [termsAccepted,setTermsAccepted]=useState(false);
   const set=(k)=>(e)=>setForm({...form,[k]:e.target.value});
   return (
     <div className="container narrow">
       <h1>Register</h1>
-      <form className="form" onSubmit={async (e)=>{e.preventDefault(); setErr(''); try{ await register(form); nav('/'); } catch(e){ setErr(e.message);} }}>
+      <form className="form" onSubmit={async (e)=>{e.preventDefault(); setErr(''); try{ await register({...form, terms_accepted:termsAccepted, privacy_acknowledged:termsAccepted, terms_version:'2026-12-19', privacy_version:'2026-12-19'}); nav('/'); } catch(e){ setErr(e.message);} }}>
         <div className="two"><label>First name<input value={form.first_name} onChange={set('first_name')} required/></label><label>Last name<input value={form.last_name} onChange={set('last_name')} required/></label></div>
         <label>Email<input value={form.email} onChange={set('email')} type="email" required/></label>
         <label>Role<select value={form.role} onChange={set('role')}><option value="client">Client</option><option value="seller">Seller</option></select></label>
-        {form.role==='seller' && <><label>Store name<input value={form.store_name||''} onChange={set('store_name')} /></label><label>Business type<input value={form.business_type||''} onChange={set('business_type')} /></label></>}
+        {form.role==='seller' && <><label>Store name<input value={form.store_name||''} onChange={set('store_name')} required /></label><label>Business type<input value={form.business_type||''} onChange={set('business_type')} required /></label></>}
         <label>Password<input value={form.password} onChange={set('password')} type="password" required/></label>
         <label>Confirm password<input value={form.confirm_password} onChange={set('confirm_password')} type="password" required/></label>
+        <div className="consent-check"><span>I agree to the <Link to="/legal/terms">Terms &amp; conditions</Link> and acknowledge the <Link to="/legal/privacy">Privacy policy</Link>.</span><input type="checkbox" aria-label="I agree to the terms and acknowledge the privacy policy" checked={termsAccepted} onChange={e=>setTermsAccepted(e.target.checked)} required /></div>
         {err && <p className="error">{err}</p>}
-        <button className="btn" type="submit">Create account</button>
+        <button className="btn" type="submit" disabled={!termsAccepted}>Create account</button>
       </form>
     </div>
   );
@@ -262,10 +268,11 @@ function Register() {
 function Cart() {
   const { user } = useAuth();
   const [items,setItems]=useState([]); const [total,setTotal]=useState(0); const [msg,setMsg]=useState('');
+  const [termsAccepted,setTermsAccepted]=useState(false);
   const load = async ()=>{ try{ const r=await api('/cart/list'); setItems(r.data.cart_items||[]); setTotal(r.data.total_amount||0);} catch(e){ setMsg(e.message);} };
   useEffect(()=>{ if(user) load(); },[user]);
   const remove = async (product_id)=>{ await api('/cart/remove',{method:'POST', body: JSON.stringify({product_id})}); load(); };
-  const checkout = async ()=>{ try{ const r=await api('/orders/create',{method:'POST', body: JSON.stringify({items: items.map(i=>({product_id:i.product_id, quantity:i.quantity}))})}); setMsg(`Order placed: ${r.data.order.order_number}`); load(); } catch(e){ setMsg(e.message);} };
+  const checkout = async ()=>{ try{ const r=await api('/orders/create',{method:'POST', body: JSON.stringify({items: items.map(i=>({product_id:i.product_id, quantity:i.quantity})), terms_accepted: termsAccepted, terms_version:'2026-12-19'})}); setMsg(`Order placed: ${r.data.order.order_number}`); load(); } catch(e){ setMsg(e.message);} };
   if (!user) return <div className="container"><p>Please <Link to="/login">login</Link> to view your cart.</p></div>;
   return (
     <div className="container">
@@ -274,9 +281,10 @@ function Cart() {
       {!items.length ? <p>Your cart is empty.</p> : (
         <>
           <table className="table"><thead><tr><th>Product</th><th>Price</th><th>Qty</th><th>Subtotal</th><th></th></tr></thead>
-            <tbody>{items.map(it=> (<tr key={it.id}><td>{it.name}</td><td>{Number(it.price).toLocaleString()}</td><td>{it.quantity}</td><td>{(Number(it.price)*it.quantity).toLocaleString()}</td><td><button className="btn secondary" onClick={()=>remove(it.product_id)}>Remove</button></td></tr>))}</tbody>
+            <tbody>{items.map(it=> (<tr key={it.id}><td>{it.name}</td><td>{Number(it.price).toLocaleString()}</td><td>{it.quantity}</td><td>{(Number(it.price)*it.quantity).toLocaleString()}</td><td><button className="btn secondary" aria-label={`Remove ${it.name} from cart`} onClick={()=>remove(it.product_id)}>Remove</button></td></tr>))}</tbody>
           </table>
-          <div className="row end"><strong>Total: {Number(total).toLocaleString()} RWF</strong><button className="btn" onClick={checkout}>Place order</button></div>
+          <div className="consent-check checkout-consent"><span>I agree to the <Link to="/legal/terms">Terms &amp; conditions</Link> and have read the <Link to="/legal/refunds">Refund policy</Link> and <Link to="/legal/privacy">Privacy policy</Link>.</span><input type="checkbox" aria-label="I agree to the terms and have read the refund and privacy policies" checked={termsAccepted} onChange={e=>setTermsAccepted(e.target.checked)} /></div>
+          <div className="row end"><strong>Total: {Number(total).toLocaleString()} RWF</strong><button className="btn" onClick={checkout} disabled={!termsAccepted}>Place order</button></div>
         </>
       )}
     </div>
@@ -297,8 +305,42 @@ function Orders() {
 function SellerDash() {
   const { user } = useAuth(); const [data,setData]=useState(null); const [msg,setMsg]=useState('');
   useEffect(()=>{ if(user) (async()=>{ try{ const r=await api('/seller/dashboard'); setData(r.data);} catch(e){ setMsg(e.message);} })(); },[user]);
-  if (!user) return <div className="container"><p>Please login.</p></div>;
-  return <div className="container"><h1>Seller Dashboard</h1>{msg && <p className="error">{msg}</p>}{data && <div className="stats"><div className="stat"><div className="num">{data.counts.products}</div><div className="muted">Products</div></div><div className="stat"><div className="num">{data.counts.orders}</div><div className="muted">Order items</div></div></div>}</div>;
+  const counts = data?.counts || {};
+  const stats = [
+    { icon: '▤', label: 'Active listings', value: counts.products, to: '/seller/products' },
+    { icon: '▣', label: 'Order items', value: counts.orders, to: '/seller/orders' },
+  ];
+  const quick = [
+    { icon: '＋', label: 'Add a product', hint: 'Create a new listing', to: '/seller/products' },
+    { icon: '✉', label: 'Answer buyers', hint: 'Open your inbox', to: '/seller/inquiries' },
+    { icon: '◉', label: 'Go live', hint: 'Start a shopping stream', to: '/seller/live' },
+    { icon: '◈', label: 'Get paid', hint: 'Balance and payouts', to: '/seller/wallet' },
+  ];
+  return (
+    <div className="seller-dash">
+      {msg && <p className="seller-flash bad">{msg}</p>}
+      <div className="seller-stats">
+        {stats.map((s) => <Link key={s.label} className="seller-stat" to={s.to}>
+          <span className="seller-stat-icon" aria-hidden="true">{s.icon}</span>
+          <span className="seller-stat-value">{s.value == null ? '—' : Number(s.value).toLocaleString()}</span>
+          <span className="seller-stat-label">{s.label}</span>
+        </Link>)}
+        <div className="seller-stat seller-stat-shop">
+          <span className="seller-stat-icon" aria-hidden="true">✳</span>
+          <strong>{user?.store_name || 'Your shop'}</strong>
+          <span className="seller-stat-label">Seller studio</span>
+        </div>
+      </div>
+      <div className="seller-quick-grid">
+        {quick.map((q) => <Link key={q.label} className="seller-quick" to={q.to}>
+          <span className="seller-quick-icon" aria-hidden="true">{q.icon}</span>
+          <strong>{q.label}</strong>
+          <small>{q.hint}</small>
+          <span className="seller-quick-arrow" aria-hidden="true">↗</span>
+        </Link>)}
+      </div>
+    </div>
+  );
 }
 
 function AdminDash() {
@@ -318,10 +360,12 @@ export default function App() {
   const nav = useNavigate();
   const { user } = useAuth();
   const isAdmin = location.pathname === '/admin' || location.pathname.startsWith('/admin/');
+  const isSeller = location.pathname === '/seller' || location.pathname.startsWith('/seller/');
+  const isConsole = isAdmin || isSeller;
 
-  // Admins land on the admin console instead of the customer storefront.
-  // "View storefront" links use /?browse=1, which flags the tab so admins can
-  // keep browsing the shop until they open the site in a fresh tab.
+  // Console users land in their own workspace instead of the customer storefront.
+  // "View marketplace" links use /?browse=1, which flags the tab so they can
+  // keep browsing the shop until the site is opened in a fresh tab.
   useEffect(() => {
     if (location.pathname !== '/') return;
     const params = new URLSearchParams(location.search);
@@ -329,16 +373,16 @@ export default function App() {
       try { sessionStorage.setItem('bsdo_browse_store', '1'); } catch {}
       return;
     }
-    if (user?.role === 'admin') {
-      let browsing = false;
-      try { browsing = sessionStorage.getItem('bsdo_browse_store') === '1'; } catch {}
-      if (!browsing) nav('/admin', { replace: true });
-    }
+    const role = user?.role;
+    if (role !== 'admin' && role !== 'seller') return;
+    let browsing = false;
+    try { browsing = sessionStorage.getItem('bsdo_browse_store') === '1'; } catch {}
+    if (!browsing) nav(role === 'admin' ? '/admin' : '/seller', { replace: true });
   }, [user, location.pathname, location.search, nav]);
 
   return (
-    <div className={isAdmin ? 'app app-admin' : 'app'}>
-      {!isAdmin && <Nav />}
+    <div className={isAdmin ? 'app app-admin' : isSeller ? 'app app-seller' : 'app'}>
+      {!isConsole && <Nav />}
       <main>
         <Routes>
           <Route path="/" element={<Home />} />
@@ -351,21 +395,27 @@ export default function App() {
           <Route path="/inquiries" element={<Inquiries />} />
           <Route path="/live" element={<LiveStreams />} />
           <Route path="/live/:id" element={<WatchStream />} />
-          <Route path="/seller/live" element={<SellerLive />} />
-          <Route path="/seller/live/:id/broadcast" element={<SellerBroadcast />} />
-          <Route path="/seller/wallet" element={<SellerWallet />} />
           <Route path="/addresses" element={<Addresses />} />
           <Route path="/profile" element={<Profile />} />
-          <Route path="/seller" element={<SellerDash />} />
-          <Route path="/seller/products" element={<SellerProducts />} />
-          <Route path="/seller/orders" element={<SellerOrders />} />
+          <Route path="/seller" element={<SellerLayout />}>
+            <Route index element={<SellerDash />} />
+            <Route path="products" element={<SellerProducts />} />
+            <Route path="orders" element={<SellerOrders />} />
+            <Route path="inquiries" element={<Inquiries initialMode="seller" />} />
+            <Route path="live" element={<SellerLive />} />
+            <Route path="live/:id/broadcast" element={<SellerBroadcast />} />
+            <Route path="wallet" element={<SellerWallet />} />
+            <Route path="profile" element={<Profile inConsole />} />
+          </Route>
           <Route path="/admin" element={<AdminPanel />} />
+          <Route path="/legal/:kind" element={<LegalPages />} />
         </Routes>
       </main>
-      {!isAdmin && <footer className="site-footer">
+      {!isConsole && <footer className="site-footer">
+        <CookieConsent />
         <div className="footer-main">
           <div className="footer-brand-block">
-            <Link className="footer-brand" to="/"><img className="brand-logo" src="/logo.jpg" alt="BSDO Ltd Buy and Sell"/><span>BSDO<span className="brand-light">SALE</span></span></Link>
+            <Link className="footer-brand" to="/"><img className="brand-logo" src="/logo.jpg" alt="BSDO Sale home"/><span>BSDO<span className="brand-light">SALE</span></span></Link>
             <p>Good finds, local makers, and a marketplace that brings Rwanda closer.</p>
           </div>
           <div className="footer-nav-block">
@@ -373,6 +423,16 @@ export default function App() {
             <Link to="/">Shop products</Link>
             <Link to="/live">Live shopping</Link>
             <Link to="/cart">Your cart</Link>
+          </div>
+          <div className="footer-legal-block">
+            <span className="footer-label">POLICIES &amp; HELP</span>
+            <Link to="/legal/privacy">Privacy policy</Link>
+            <Link to="/legal/terms">Terms &amp; conditions</Link>
+            <Link to="/legal/cookies">Cookie policy</Link>
+            <Link to="/legal/refunds">Refunds &amp; cancellations</Link>
+            <Link to="/legal/accessibility">Accessibility</Link>
+            <button type="button" onClick={openCookieSettings}>Cookie settings</button>
+            <small className="operator-detail">Business/operator contact details are pending confirmation.</small>
           </div>
           <div className="footer-credit">
             <span className="footer-label">MADE WITH PURPOSE</span>

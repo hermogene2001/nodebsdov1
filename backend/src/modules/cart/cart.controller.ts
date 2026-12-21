@@ -36,7 +36,7 @@ export class CartController {
     if (!product || product.status !== 'active') return { success: false, message: 'Product not found' };
     await this.db.execute(
       `INSERT INTO cart_items (user_id, product_id, quantity) VALUES (?, ?, ?)
-       ON DUPLICATE KEY UPDATE quantity = quantity + VALUES(quantity)`,
+       ON CONFLICT (user_id, product_id) DO UPDATE SET quantity = cart_items.quantity + EXCLUDED.quantity`,
       [user.id, body.product_id, qty]
     );
     return { success: true, message: 'Added to cart' };

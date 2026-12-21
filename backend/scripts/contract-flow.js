@@ -14,17 +14,17 @@ function ok(name, cond, extra='') {
 (async () => {
   const s = Date.now();
   // seller
-  let r = await req('/auth/register', { method:'POST', body: JSON.stringify({ first_name:'Seller', last_name:'Smoke', email:`seller_${s}@example.com`, password:'password123', confirm_password:'password123', role:'seller', store_name:`Smoke Store ${s}`, business_type:'retail' }) });
+  let r = await req('/auth/register', { method:'POST', body: JSON.stringify({ first_name:'Seller', last_name:'Smoke', email:`seller_${s}@example.com`, password:'password123', confirm_password:'password123', terms_accepted:true, privacy_acknowledged:true, terms_version:'2026-12-19', privacy_version:'2026-12-19', role:'seller', store_name:`Smoke Store ${s}`, business_type:'retail' }) });
   ok('seller register', r.status === 200 && r.json?.success === true && !!r.json?.data?.token, `status=${r.status}`);
   const sellerToken = r.json?.data?.token;
 
   // client
-  r = await req('/auth/register', { method:'POST', body: JSON.stringify({ first_name:'Client', last_name:'Smoke', email:`client_${s}@example.com`, password:'password123', confirm_password:'password123', role:'client' }) });
+  r = await req('/auth/register', { method:'POST', body: JSON.stringify({ first_name:'Client', last_name:'Smoke', email:`client_${s}@example.com`, password:'password123', confirm_password:'password123', terms_accepted:true, privacy_acknowledged:true, terms_version:'2026-12-19', privacy_version:'2026-12-19', role:'client' }) });
   ok('client register', r.status === 200 && r.json?.success === true && !!r.json?.data?.token, `status=${r.status}`);
   const clientToken = r.json?.data?.token;
 
   // create product
-  r = await req('/products', { method:'POST', token: sellerToken, body: JSON.stringify({ name:`Smoke Product ${s}`, description:'test', price: 1250, stock: 5, status:'active' }) });
+  r = await req('/products', { method:'POST', token: sellerToken, body: JSON.stringify({ name:`Smoke Product ${s}`, description:'test', price: 1250, stock: 5, status:'active', rights_confirmed:true, rights_version:'2026-12-19' }) });
   ok('product create', r.status === 200 && r.json?.success === true && !!r.json?.data?.id, `status=${r.status}`);
   const productId = r.json?.data?.id;
 
@@ -42,7 +42,7 @@ function ok(name, cond, extra='') {
   ok('cart total computed', Number(r.json?.total_amount) >= 2500, `total=${r.json?.total_amount}`);
 
   // order create from items
-  r = await req('/orders/create', { method:'POST', token: clientToken, body: JSON.stringify({ items: [{ product_id: productId, quantity: 2 }] }) });
+  r = await req('/orders/create', { method:'POST', token: clientToken, body: JSON.stringify({ items: [{ product_id: productId, quantity: 2 }], terms_accepted:true, terms_version:'2026-12-19' }) });
   ok('order create', r.status === 200 && r.json?.success === true && !!r.json?.order?.id, `status=${r.status}`);
   ok('order legacy top-level', !!r.json?.order?.order_number && r.json?.order?.status === 'pending');
 

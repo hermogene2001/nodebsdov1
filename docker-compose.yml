@@ -1,7 +1,24 @@
-# BSDO Sale — production compose (reference)
-# MySQL is expected to already exist (existing bsdo_sale schema).
+# BSDO Sale — production compose
+# PostgreSQL schema is defined in backend/sql/postgres-schema.sql.
 # Copy backend/.env.example to backend/.env and fill in the real DB credentials.
 services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: bsdo_secret
+      POSTGRES_DB: bsdo_sale
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d bsdo_sale"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
   backend:
     build: ./backend
     restart: unless-stopped
@@ -10,9 +27,16 @@ services:
     environment:
       NODE_ENV: production
       PORT: 4000
-      # In container deployments, mount the legacy uploads directory or a volume here
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_USER: postgres
+      DB_PASS: bsdo_secret
+      DB_NAME: bsdo_sale
       UPLOADS_DIR: /app/uploads
       CORS_ORIGIN: http://localhost:8080
+    depends_on:
+      postgres:
+        condition: service_healthy
     ports:
       - "4000:4000"
     volumes:
@@ -30,4 +54,5 @@ services:
       - "8080:80"
 
 volumes:
+  postgres-data:
   uploads:

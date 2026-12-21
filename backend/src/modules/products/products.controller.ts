@@ -1,4 +1,4 @@
-﻿import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, Put, Query, UseGuards, ForbiddenException } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, Put, Query, UseGuards, ForbiddenException } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service';
 import { ProductUpsertDto } from '../../common/dtos';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
@@ -93,6 +93,7 @@ export class ProductsController {
   @HttpCode(HttpStatus.OK)
   @Post()
   async create(@CurrentUser() user: any, @Body() body: ProductUpsertDto) {
+    if (body.rights_confirmed !== true || body.rights_version !== '2026-12-19') throw new ForbiddenException('Please confirm you have rights to this listing content.');
     const name = (body.name || '').toString().trim();
     const price = Number(body.price);
     if (!name || !Number.isFinite(price)) return { success: false, message: 'name and price are required' };
@@ -116,6 +117,7 @@ export class ProductsController {
         body.country || null,
       ]
     );
+    await this.db.execute('INSERT INTO product_rights_acceptances (product_id, user_id, rights_version, accepted_at) VALUES (?, ?, ?, CURRENT_TIMESTAMP)', [res.insertId, user.id, body.rights_version]);
     return { success: true, message: 'Product created', data: { id: res.insertId } };
   }
 
@@ -123,6 +125,7 @@ export class ProductsController {
   @Roles('seller', 'admin')
   @Put(':id')
   async update(@CurrentUser() user: any, @Param('id') id: string, @Body() body: ProductUpsertDto) {
+    if (body.rights_confirmed !== true || body.rights_version !== '2026-12-19') throw new ForbiddenException('Please confirm you have rights to this listing content.');
     const existing: any = await this.db.queryOne('SELECT id, seller_id FROM products WHERE id = ? LIMIT 1', [Number(id)]);
     if (!existing) return { success: false, message: 'Product not found' };
     if (user.role !== 'admin' && existing.seller_id !== user.id) throw new ForbiddenException('Not your product');
@@ -145,6 +148,7 @@ export class ProductsController {
         Number(id),
       ]
     );
+    await this.db.execute('INSERT INTO product_rights_acceptances (product_id, user_id, rights_version, accepted_at) VALUES (?, ?, ?, CURRENT_TIMESTAMP)', [Number(id), user.id, body.rights_version]);
     return { success: true, message: 'Product updated' };
   }
 

@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 
-export default function Profile() {
+export default function Profile({ inConsole = false } = {}) {
   const { user, updateUser } = useAuth();
   const [form, setForm] = useState({ first_name: '', last_name: '', email: '', phone: '', store_name: '', business_type: '' });
   const [password, setPassword] = useState({ current_password: '', new_password: '', confirm_password: '' });
@@ -48,8 +48,7 @@ export default function Profile() {
   if (loading) return <div className="container narrow"><p className="muted">Loading your profile…</p></div>;
 
   return <div className="container narrow profile-page">
-    <span className="eyebrow">ACCOUNT SETTINGS</span>
-    <h1>My Profile</h1>
+    {!inConsole && <><span className="eyebrow">ACCOUNT SETTINGS</span><h1>My Profile</h1></>}
     <p className="muted profile-intro">Keep your contact details up to date and manage your account password.</p>
     <form className="form profile-card" onSubmit={saveProfile}>
       <div><h2>Personal information</h2><p className="muted small">Your details help buyers and sellers recognize you.</p></div>

@@ -3,7 +3,9 @@ import { api, uploadImage } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 
 const empty = { name:'', description:'', price:'', stock:'0', category_id:'', image_url:'', status:'active', is_rental:0, city:'', country:'' };
-const imageSrc = (path) => path?.startsWith('http') ? path : path ? `http://localhost:4000/${path.replace(/^\//,'')}` : '';
+const API_BASE = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:4000/api' : '/api');
+const ORIGIN = API_BASE.replace(/\/api\/?$/, '');
+const imageSrc = (path) => !path ? '' : (/^https?:/i.test(path) ? path : `${ORIGIN}/${String(path).replace(/^\/+/, '')}`);
 
 export default function SellerProducts() {
   const { user } = useAuth();
@@ -14,6 +16,7 @@ export default function SellerProducts() {
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const [rightsConfirmed, setRightsConfirmed] = useState(false);
 
   const load = async () => {
     const [p, c] = await Promise.all([api('/products/mine'), api('/categories/list')]);
@@ -39,11 +42,12 @@ export default function SellerProducts() {
   const submit = async (e) => {
     e.preventDefault(); setErr(''); setMsg(''); setBusy(true);
     try {
-      const payload = { ...form, price: Number(form.price), stock: Number(form.stock||0), category_id: form.category_id ? Number(form.category_id) : null };
+      const payload = { ...form, price: Number(form.price), stock: Number(form.stock||0), category_id: form.category_id ? Number(form.category_id) : null, rights_confirmed: rightsConfirmed, rights_version: '2026-12-19' };
       if (editing) await api(`/products/${editing}`, { method: 'PUT', body: JSON.stringify(payload) });
       else await api('/products', { method: 'POST', body: JSON.stringify(payload) });
       setMsg(editing ? 'Product updated.' : 'Product created.');
       setForm(empty); setEditing(null);
+      setRightsConfirmed(false);
       await load();
     } catch (e) { setErr(e.message); }
     finally { setBusy(false); }
@@ -51,6 +55,7 @@ export default function SellerProducts() {
 
   const edit = (p) => {
     setEditing(p.id);
+    setRightsConfirmed(false);
     setForm({
       name: p.name || '', description: p.description || '', price: p.price || '', stock: p.stock ?? 0,
       category_id: p.category_id || '', image_url: p.image_url || '', status: p.status || 'active',
@@ -68,7 +73,6 @@ export default function SellerProducts() {
   if (!user) return <div className="container"><p>Please login.</p></div>;
   return (
     <div className="container">
-      <h1>My Products</h1>
       {msg && <p className="msg">{msg}</p>}
       {err && <p className="error">{err}</p>}
 
@@ -99,7 +103,8 @@ export default function SellerProducts() {
           <label>City<input value={form.city} onChange={set('city')} /></label>
           <label>Country<input value={form.country} onChange={set('country')} /></label>
         </div>
-        <label>Product image<input type="file" accept="image/*" onChange={onFile} /></label>
+        <label>Product image<input aria-label="Upload product image" type="file" accept="image/*" onChange={onFile} /></label>
+        <div className="consent-check"><span>I own or have permission to use this listing text and image, and the listing is accurate. See <a href="/legal/terms">Terms &amp; conditions</a>.</span><input type="checkbox" aria-label="I confirm I have rights to the listing content and image" checked={rightsConfirmed} onChange={e=>setRightsConfirmed(e.target.checked)} required /></div>
         {form.image_url && <div className="product-image-edit">
           <img src={imageSrc(form.image_url)} alt="Product preview" />
           <div>
@@ -108,8 +113,8 @@ export default function SellerProducts() {
           </div>
         </div>}
         <div className="row">
-          <button className="btn" type="submit" disabled={busy}>{busy ? 'Saving...' : (editing ? 'Update product' : 'Create product')}</button>
-          {editing && <button type="button" className="btn secondary" onClick={()=>{setEditing(null); setForm(empty);}}>Cancel</button>}
+          <button className="btn" type="submit" disabled={busy || !rightsConfirmed}>{busy ? 'Saving...' : (editing ? 'Update product' : 'Create product')}</button>
+          {editing && <button type="button" className="btn secondary" onClick={()=>{setEditing(null); setForm(empty); setRightsConfirmed(false);}}>Cancel editing</button>}
         </div>
       </form>
 
@@ -124,8 +129,8 @@ export default function SellerProducts() {
               <td>{p.stock}</td>
               <td>{p.status}</td>
               <td style={{display:'flex',gap:8}}>
-                <button className="btn secondary" onClick={()=>edit(p)}>Edit</button>
-                <button className="btn secondary" onClick={()=>del(p.id)}>Delete</button>
+                <button className="btn secondary" aria-label={`Edit ${p.name}`} onClick={()=>edit(p)}>Edit</button>
+                <button className="btn secondary" aria-label={`Delete ${p.name}`} onClick={()=>del(p.id)}>Delete</button>
               </td>
             </tr>
           ))}

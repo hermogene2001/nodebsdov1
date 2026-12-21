@@ -33,6 +33,9 @@ export class AuthService {
 
   async register(dto: RegisterDto) {
     if (dto.password !== dto.confirm_password) throw new BadRequestException('Passwords do not match.');
+    if (dto.terms_accepted !== true || dto.privacy_acknowledged !== true || dto.terms_version !== '2026-12-19' || dto.privacy_version !== '2026-12-19') {
+      throw new BadRequestException('Please accept the current terms and acknowledge the privacy notice.');
+    }
     const role = dto.role === 'seller' ? 'seller' : 'client';
     if (role === 'seller' && (!dto.store_name || !dto.business_type)) {
       throw new BadRequestException('Store name and business type are required for sellers.');
@@ -41,11 +44,17 @@ export class AuthService {
     if (existing) throw new ConflictException('Email already registered.');
 
     const hash = await bcrypt.hash(dto.password, 10);
-    const result = await this.db.execute(
-      "INSERT INTO users (first_name, last_name, email, phone, password, role, store_name, business_type, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active')",
-      [dto.first_name.trim(), dto.last_name.trim(), dto.email.toLowerCase().trim(), dto.phone || null, hash, role, dto.store_name || null, dto.business_type || null]
-    );
-    const userId = result.insertId;
+    const userId = await this.db.transaction(async (conn) => {
+      const [result]: any = await conn.execute(
+        "INSERT INTO users (first_name, last_name, email, phone, password, role, store_name, business_type, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active')",
+        [dto.first_name.trim(), dto.last_name.trim(), dto.email.toLowerCase().trim(), dto.phone || null, hash, role, dto.store_name || null, dto.business_type || null]
+      );
+      await conn.execute(
+        'INSERT INTO account_consents (user_id, terms_version, privacy_version, accepted_at) VALUES (?, ?, ?, CURRENT_TIMESTAMP)',
+        [result.insertId, dto.terms_version, dto.privacy_version]
+      );
+      return result.insertId as number;
+    });
 
     // Create seller code if seller (matches existing schema)
     if (role === 'seller') {
@@ -61,7 +70,7 @@ export class AuthService {
         const ref = await this.db.queryOne('SELECT seller_id FROM seller_codes WHERE seller_code = ? LIMIT 1', [dto.referral_code.trim()]);
         if (ref && ref.seller_id !== userId) {
           await this.db.execute(
-            'INSERT INTO referrals (referrer_id, referred_id, created_at) VALUES (?, ?, NOW())',
+            "INSERT INTO referrals (inviter_id, invitee_id, invitee_role, created_at) VALUES (?, ?, 'client', NOW())",
             [ref.seller_id, userId]
           );
         }
@@ -109,15 +118,15 @@ export class AuthService {
 
   private async ensurePasswordResetsTable() {
     await this.db.execute(`CREATE TABLE IF NOT EXISTS password_resets (
-      id INT AUTO_INCREMENT PRIMARY KEY,
-      user_id INT NOT NULL,
+      id SERIAL PRIMARY KEY,
+      user_id INTEGER NOT NULL,
       token_hash VARCHAR(128) NOT NULL,
-      expires_at DATETIME NOT NULL,
-      used_at DATETIME NULL,
-      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-      INDEX (user_id),
-      INDEX (token_hash)
+      expires_at TIMESTAMP NOT NULL,
+      used_at TIMESTAMP NULL,
+      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
     )`);
+    await this.db.execute('CREATE INDEX IF NOT EXISTS idx_password_resets_user ON password_resets(user_id)');
+    await this.db.execute('CREATE INDEX IF NOT EXISTS idx_password_resets_token ON password_resets(token_hash)');
   }
 
   async requestPasswordReset(email: string) {

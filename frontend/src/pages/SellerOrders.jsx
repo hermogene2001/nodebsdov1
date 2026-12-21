@@ -23,7 +23,6 @@ export default function SellerOrders() {
   if (!user) return <div className="container"><p>Please login.</p></div>;
   return (
     <div className="container">
-      <h1>Seller Orders</h1>
       {msg && <p className="msg">{msg}</p>}
       {err && <p className="error">{err}</p>}
       <table className="table">

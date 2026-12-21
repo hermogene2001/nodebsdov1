@@ -2,14 +2,14 @@
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 
-export default function Inquiries() {
+export default function Inquiries({ initialMode } = {}) {
   const { user } = useAuth();
   const [items, setItems] = useState([]);
   const [active, setActive] = useState(null); // inquiry id
   const [thread, setThread] = useState(null); // {inquiry, messages}
   const [text, setText] = useState('');
   const [err, setErr] = useState('');
-  const [mode, setMode] = useState('buyer'); // buyer|seller
+  const [mode, setMode] = useState(initialMode || 'buyer'); // buyer|seller
 
   const loadList = async () => {
     setErr('');
@@ -63,7 +63,7 @@ export default function Inquiries() {
   if (!user) return <div className="container"><p>Please login.</p></div>;
   return (
     <div className="container">
-      <h1>Inquiries / Messages</h1>
+      {!initialMode && <h1>Inquiries / Messages</h1>}
       {err && <p className="error">{err}</p>}
       <div style={{display:'flex', gap:8, marginBottom:12}}>
         <button className={`btn ${mode==='buyer'?'':'secondary'}`} onClick={()=>setMode('buyer')}>My inquiries</button>
@@ -74,11 +74,11 @@ export default function Inquiries() {
           <div style={{padding:12, borderBottom:'1px solid #e5e7eb', fontWeight:700}}>Conversations</div>
           <div style={{maxHeight:500, overflow:'auto'}}>
             {items.map(i => (
-              <div key={i.id} onClick={()=>loadThread(i.id)} style={{padding:12, borderBottom:'1px solid #f3f4f6', cursor:'pointer', background: active===i.id?'#eef2ff':'#fff'}}>
+              <button type="button" key={i.id} aria-pressed={active===i.id} onClick={()=>loadThread(i.id)} style={{display:'block',width:'100%',padding:12,border:0,borderBottom:'1px solid #f3f4f6',cursor:'pointer',background:active===i.id?'#eef2ff':'#fff',color:'inherit',textAlign:'left'}}>
                 <div style={{fontWeight:600}}>{i.product_name || `Product #${i.product_id}`}</div>
                 <div className="muted small">{i.subject || 'Inquiry'}</div>
                 <div className="muted small">{new Date(i.created_at).toLocaleString()}</div>
-              </div>
+              </button>
             ))}
             {!items.length && <div style={{padding:12}} className="muted">No inquiries.</div>}
           </div>

@@ -23,6 +23,7 @@ export class InquiriesController {
   @HttpCode(HttpStatus.OK)
   @Post('create')
   async create(@CurrentUser() user: any, @Body() body: InquiryCreateDto) {
+    if (body.consent_confirmed !== true || body.consent_version !== '2026-12-19') throw new ForbiddenException('Please confirm that your message and account name can be shared with the seller.');
     const productId = Number(body.product_id);
     const message = (body.message || '').toString();
     if (!productId || !message) return { success: false, message: 'product_id and message are required' };
@@ -35,6 +36,7 @@ export class InquiriesController {
       [productId, user.id, product.seller_id, message, 'open']
     );
     const inquiryId = res.insertId;
+    await this.db.execute('INSERT INTO inquiry_consents (inquiry_id, user_id, consent_version, consented_at) VALUES (?, ?, ?, CURRENT_TIMESTAMP)', [inquiryId, user.id, body.consent_version]);
     // also store first message in inquiry_messages
     try {
       await this.db.execute(

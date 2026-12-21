@@ -1,39 +1,91 @@
 ﻿import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
-import * as mysql from 'mysql2/promise';
+import { Pool, PoolClient } from 'pg';
+
+/**
+ * Convert MySQL `?` placeholders to PostgreSQL `$n` placeholders.
+ * `?` only appears as a parameter marker in this codebase (not inside string literals),
+ * so a straightforward replacement is safe.
+ */
+export function toPgPlaceholders(sql: string): string {
+  let n = 0;
+  return sql.replace(/\?/g, () => `$${++n}`);
+}
+
+/** mysql2-compatible result shape used by controllers. */
+export interface QueryResultLike {
+  insertId?: number;
+  affectedRows?: number;
+  changedRows?: number;
+}
+
+/**
+ * Wraps a pg PoolClient with a mysql2-like `execute`/`query` API so the
+ * existing transaction callbacks in controllers keep working unchanged.
+ */
+export class TransactionConnection {
+  constructor(private client: PoolClient) {}
+
+  async query<T = any>(sql: string, params: any[] = []): Promise<[T[], any]> {
+    const result = await this.client.query(toPgPlaceholders(sql), params);
+    return [result.rows as T[], result.fields];
+  }
+
+  async execute<T = any>(sql: string, params: any[] = []): Promise<[T[] | QueryResultLike, any]> {
+    const { text, isInsert } = prepareSql(sql);
+    const result = await this.client.query(text, params);
+    if (isInsert) {
+      return [{ insertId: result.rows[0]?.id, affectedRows: result.rowCount } as QueryResultLike, result.fields];
+    }
+    return [result.rows as T[], result.fields];
+  }
+
+  async beginTransaction(): Promise<void> { await this.client.query('BEGIN'); }
+  async commit(): Promise<void> { await this.client.query('COMMIT'); }
+  async rollback(): Promise<void> { await this.client.query('ROLLBACK'); }
+  release(): void { this.client.release(); }
+  async ping(): Promise<void> { /* pg has no ping; query validates below */ }
+}
+
+/** Append RETURNING id to INSERT statements that don't already have it. */
+function prepareSql(sql: string): { text: string; isInsert: boolean } {
+  const text = toPgPlaceholders(sql);
+  const isInsert = /^\s*INSERT\b/i.test(text);
+  if (isInsert && !/\bRETURNING\b/i.test(text)) {
+    return { text: text.trim().replace(/;?\s*$/, '') + ' RETURNING id', isInsert };
+  }
+  return { text, isInsert };
+}
 
 @Injectable()
 export class DatabaseService implements OnModuleInit, OnModuleDestroy {
-  private pool: mysql.Pool;
+  private pool: Pool;
 
   async onModuleInit() {
-    this.pool = mysql.createPool({
+    this.pool = new Pool({
       host: process.env.DB_HOST || 'localhost',
-      port: Number(process.env.DB_PORT) || 3306,
-      user: process.env.DB_USER || 'root',
+      port: Number(process.env.DB_PORT) || 5432,
+      user: process.env.DB_USER || 'postgres',
       password: process.env.DB_PASS || '',
       database: process.env.DB_NAME || 'bsdo_sale',
-      waitForConnections: true,
-      connectionLimit: 10,
-      charset: 'utf8mb4',
+      max: Number(process.env.DB_POOL_MAX) || 10,
+      ssl: process.env.DB_SSL === 'true' ? { rejectUnauthorized: false } : undefined,
     });
-    // simple connectivity check
-    const conn = await this.pool.getConnection();
-    await conn.ping();
-    conn.release();
-    console.log('MySQL connected');
+    const result = await this.pool.query('SELECT 1');
+    if (!result.rows.length) throw new Error('PostgreSQL connectivity check failed');
+    console.log('PostgreSQL connected');
   }
 
   async onModuleDestroy() {
     if (this.pool) await this.pool.end();
   }
 
-  getPool(): mysql.Pool {
+  getPool(): Pool {
     return this.pool;
   }
 
   async query<T = any>(sql: string, params: any[] = []): Promise<T[]> {
-    const [rows] = await this.pool.execute(sql, params);
-    return rows as T[];
+    const result = await this.pool.query(toPgPlaceholders(sql), params);
+    return result.rows as T[];
   }
 
   async queryOne<T = any>(sql: string, params: any[] = []): Promise<T | null> {
@@ -41,17 +93,22 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
     return rows.length ? rows[0] : null;
   }
 
-  async execute(sql: string, params: any[] = []): Promise<mysql.ResultSetHeader> {
-    const [result] = await this.pool.execute(sql, params);
-    return result as mysql.ResultSetHeader;
+  async execute(sql: string, params: any[] = []): Promise<QueryResultLike> {
+    const { text, isInsert } = prepareSql(sql);
+    const result = await this.pool.query(text, params);
+    if (isInsert) {
+      return { insertId: result.rows[0]?.id, affectedRows: result.rowCount };
+    }
+    return { affectedRows: result.rowCount };
   }
 
-  async getConnection(): Promise<mysql.PoolConnection> {
-    return this.pool.getConnection();
+  async getConnection(): Promise<PoolClient> {
+    return this.pool.connect();
   }
 
-  async transaction<T>(fn: (conn: mysql.PoolConnection) => Promise<T>): Promise<T> {
-    const conn = await this.pool.getConnection();
+  async transaction<T>(fn: (conn: TransactionConnection) => Promise<T>): Promise<T> {
+    const client = await this.pool.connect();
+    const conn = new TransactionConnection(client);
     try {
       await conn.beginTransaction();
       const result = await fn(conn);

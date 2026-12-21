@@ -3,14 +3,14 @@
 This workspace contains a **full-stack Node.js rewrite foundation** of the original PHP BSDO Sale project (`C:\xampp\htdocs\bsdosale`).
 
 ## Stack (chosen)
-- **Backend:** Node.js + NestJS (REST API) + MySQL (`mysql2`)
+- **Backend:** Node.js + NestJS (REST API) + PostgreSQL (`pg`)
 - **Frontend:** React (Vite)
-- **Database:** Existing MySQL schema (`bsdo_sale`) reused as-is, with small safe additions where needed (e.g. `cart_items` table)
+- **Database:** PostgreSQL schema (`bsdo_sale`) converted from the legacy MySQL database, with all data migrated (2,241 rows)
 
 ## What was migrated/implemented
 ### Backend (`backend/`)
 - NestJS app with modular structure
-- MySQL connection to existing `bsdo_sale` database (`.env`)
+- PostgreSQL connection to the `bsdo_sale` database (`.env`)
 - Auth: register, login, logout, me (JWT, bcrypt) - compatible with existing `users` table
 - API endpoints (compatible with the original PHP API paths):
   - `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`
@@ -31,9 +31,10 @@ This workspace contains a **full-stack Node.js rewrite foundation** of the origi
 - JWT auth stored in localStorage, role-aware navigation
 
 ## Database note
-- The existing MySQL schema is kept.
-- A small compatibility table was added: `cart_items` (the original PHP cart was session-based; the Node/React app uses a DB-backed cart).
-- Adjust other tables/queries as you migrate remaining PHP features.
+- The database is now **PostgreSQL**. The schema lives in `backend/sql/postgres-schema.sql`.
+- All 2,241 rows from the legacy MySQL `bsdo_sale` database were preserved.
+- Compatibility tables (`cart_items`, password resets, legal consent records) are included in the PostgreSQL schema.
+- To re-migrate from the legacy MySQL database, run `node backend/scripts/migrate-mysql-to-postgres.js` with MySQL running and PostgreSQL reachable (set `MYSQL_*` / `PG_*` env vars as needed).
 
 ## How to run
 ### 1) Backend
@@ -65,7 +66,7 @@ The original PHP app is large. These areas still need full migration into NestJS
 - Android/iOS API parity testing against the mobile apps
 
 ## Migration approach
-- Keep MySQL schema as source of truth.
+- Keep PostgreSQL schema as source of truth.
 - Port remaining PHP endpoints into NestJS modules under `backend/src/modules/`.
 - Port PHP pages into React pages under `frontend/src/pages/`.
 - Reuse the existing `node-media-server`/RTMP streaming component for live streaming.
@@ -85,10 +86,11 @@ Next recommended steps: inquiry chat/messages (real-time), live stream start/sto
 - **Password reset:** `POST /api/auth/forgot-password` and `POST /api/auth/reset-password` (token hashed in `password_resets`, 30-minute expiry, single use). Frontend page at `/forgot-password`.
 - **Payment slips:** sellers can upload a slip image + amount from the Wallet page; admins can review slips, open the image, and set `pending|verified|rejected`.
 - **Admin CRUD UI:** carousel, social links, support links, settings, categories, channels, slips, withdrawals, users, and orders are all manageable in `/admin`. The admin console uses its own full-screen layout (dark sidebar, dedicated top bar, dashboard) with its own styling, separate from the customer and seller views. Signing in as an admin lands on `/admin` (not the storefront); `View storefront` opens `/?browse=1` to keep shopping in the same tab.
+- **Seller studio:** `/seller` and its sub-pages now run in a dedicated console (plum/apricot sidebar, studio top bar, its own dashboard and styling) with the customer nav/footer removed. Signing in as a seller lands on `/seller`; `Marketplace` opens `/?browse=1` so the storefront can stay open in the same tab. The seller navigation groups studio home, products/orders/messages, live studio/wallet, and account settings, and the seller inbox opens in seller mode by default. `/seller/profile` lets sellers update contact details, store name/business type and password through the existing `/api/users/profile` endpoint; the sidebar user block links there too. The BSDO logo is shown in the studio sidebar and gate screens. The admin console remains a separate visual system at `/admin`.
 - **WebSocket auth:** Socket.IO `/live` validates a JWT from `auth.token` when present; chat uses the authenticated user id.
 - **Mobile/API contract:** list endpoints now include legacy top-level keys (`products`, `categories`, `cart_items`, `streams`, `pagination`, `product`, `total_items`) alongside the nested `data.*` shape; `products/list` also accepts legacy `search`, `category`, `location`, `min_price`, `max_price` params; successful POSTs return HTTP 200.
 - **Tests:** `backend/scripts/api-smoke.js`, `backend/scripts/password-reset-flow.js`, `backend/scripts/contract-flow.js`.
-- **Migrations/indexes:** `backend/sql/migrations.sql` (cart table, password resets, suggested indexes).
+- **Schema/migrations:** `backend/sql/postgres-schema.sql` (all tables incl. cart, password resets, legal consent records for accounts, orders, inquiries, and seller listing rights, plus indexes). Apply with `node backend/scripts/init-database.js`.
 - **Deployment:** `backend/Dockerfile`, `frontend/Dockerfile`, `frontend/nginx.conf`, `docker-compose.yml`, `.env.example` files, and root `.gitignore`.
 
 ## Run the checks
@@ -115,4 +117,4 @@ The **frontend** (`frontend/`) is Vercel-ready (Vite build + SPA rewrites in `fr
 4. Add Environment Variable: `VITE_API_URL` = `https://<your-backend-host>/api`.
 5. Deploy.
 
-> The **backend** (NestJS + MySQL + Socket.IO + file uploads) is not a good fit for Vercel serverless as-is. Host it on a Node-friendly service (Railway/Render/Fly/VPS) with MySQL access, set `CORS_ORIGIN` to your Vercel domain, and point `VITE_API_URL` at it.
+> The **backend** (NestJS + PostgreSQL + Socket.IO + file uploads) is not a good fit for Vercel serverless as-is. Host it on a Node-friendly service (Railway/Render/Fly/VPS) with PostgreSQL access, set `CORS_ORIGIN` to your Vercel domain, and point `VITE_API_URL` at it.

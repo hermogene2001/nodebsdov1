@@ -1,13 +1,9 @@
 ﻿import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { api } from '../api/client';
+import { api, assetUrl } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 
-const API_BASE =
-  import.meta.env.VITE_API_URL ||
-  (import.meta.env.DEV ? 'http://localhost:4000/api' : '/api');
-const ORIGIN = API_BASE.replace(/\/api\/?$/, '');
-const slipUrl = (p) => !p ? '#' : (/^https?:/i.test(p) ? p : `${ORIGIN}/${String(p).replace(/^\/+/, '')}`);
+const slipUrl = (p) => !p ? '#' : assetUrl(p);
 
 const NAV_GROUPS = [
   {

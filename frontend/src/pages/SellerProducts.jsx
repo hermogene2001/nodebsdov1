@@ -1,11 +1,8 @@
 ﻿import React, { useEffect, useState } from 'react';
-import { api, uploadImage } from '../api/client';
+import { api, uploadImage, assetUrl } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 
 const empty = { name:'', description:'', price:'', stock:'0', category_id:'', image_url:'', status:'active', is_rental:0, city:'', country:'' };
-const API_BASE = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:4000/api' : '/api');
-const ORIGIN = API_BASE.replace(/\/api\/?$/, '');
-const imageSrc = (path) => !path ? '' : (/^https?:/i.test(path) ? path : `${ORIGIN}/${String(path).replace(/^\/+/, '')}`);
 
 export default function SellerProducts() {
   const { user } = useAuth();
@@ -106,7 +103,7 @@ export default function SellerProducts() {
         <label>Product image<input aria-label="Upload product image" type="file" accept="image/*" onChange={onFile} /></label>
         <div className="consent-check"><span>I own or have permission to use this listing text and image, and the listing is accurate. See <a href="/legal/terms">Terms &amp; conditions</a>.</span><input type="checkbox" aria-label="I confirm I have rights to the listing content and image" checked={rightsConfirmed} onChange={e=>setRightsConfirmed(e.target.checked)} required /></div>
         {form.image_url && <div className="product-image-edit">
-          <img src={imageSrc(form.image_url)} alt="Product preview" />
+          <img src={assetUrl(form.image_url)} alt="Product preview" />
           <div>
             <p className="muted small">{editing ? 'Current product image' : 'Image preview'}</p>
             <button type="button" className="btn secondary" onClick={()=>setForm(f=>({...f,image_url:''}))}>Remove image</button>

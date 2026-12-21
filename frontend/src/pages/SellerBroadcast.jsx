@@ -1,15 +1,10 @@
 ﻿import React, { useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { api } from '../api/client';
+import { api, API_ORIGIN } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { io } from 'socket.io-client';
 
 const ice = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
-const API_BASE =
-  import.meta.env.VITE_API_URL ||
-  (import.meta.env.DEV ? 'http://localhost:4000/api' : '/api');
-const SOCKET_URL = API_BASE.replace(/\/api\/?$/, '');
-
 export default function SellerBroadcast() {
   const { id } = useParams();
   const { user } = useAuth();
@@ -42,7 +37,7 @@ export default function SellerBroadcast() {
       if (videoRef.current) videoRef.current.srcObject = media;
       setStatus('broadcasting');
       // realtime signaling via socket
-      const s = io(`${SOCKET_URL}/live`, { transports: ['websocket', 'polling'], auth: { token: localStorage.getItem('token') } });
+      const s = io(`${API_ORIGIN}/live`, { transports: ['websocket', 'polling'], auth: { token: localStorage.getItem('token') } });
       socketRef.current = s;
       s.emit('join_stream', { streamId: Number(id) });
       s.on('webrtc_signal', async (payload) => {

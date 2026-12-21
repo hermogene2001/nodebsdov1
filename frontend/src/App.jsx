@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Routes, Route, Link, useNavigate, useParams, useLocation } from 'react-router-dom';
-import { api } from './api/client';
+import { api, assetUrl } from './api/client';
 import { useAuth } from './context/AuthContext';
 import SellerProducts from './pages/SellerProducts';
 import AdminPanel from './pages/AdminPanel';
@@ -110,7 +110,7 @@ function Home() {
           {products.map(p => (
             <Link to={`/products/${p.id}`} className="card product" key={p.id}>
               <div className="imgwrap">
-                {p.image_url ? <img src={p.image_url.startsWith('http') ? p.image_url : `http://localhost:4000/${p.image_url.replace(/^\//,'')}`} alt={p.name} /> : <div className="placeholder">BSDO <span>✳</span></div>}
+                {p.image_url ? <img src={assetUrl(p.image_url)} alt={p.name} /> : <div className="placeholder">BSDO <span>✳</span></div>}
               </div>
               <div className="pbody">
                 <h3>{p.name}</h3>
@@ -158,7 +158,7 @@ function ProductDetail() {
   if (!p) return <div className="container"><p>{msg || 'Loading...'}</p></div>;
   return (
     <div className="container detail">
-      <div className="detail-img">{p.image_url ? <img src={p.image_url.startsWith('http') ? p.image_url : `http://localhost:4000/${p.image_url.replace(/^\//,'')}`} alt={p.name} /> : <div className="placeholder">No image</div>}</div>
+      <div className="detail-img">{p.image_url ? <img src={assetUrl(p.image_url)} alt={p.name} /> : <div className="placeholder">No image</div>}</div>
       <div>
         <h1>{p.name}</h1>
         <p className="muted">{p.store_name || ''}</p>

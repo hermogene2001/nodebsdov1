@@ -118,3 +118,6 @@ The **frontend** (`frontend/`) is Vercel-ready (Vite build + SPA rewrites in `fr
 5. Deploy.
 
 > The **backend** (NestJS + PostgreSQL + Socket.IO + file uploads) is not a good fit for Vercel serverless as-is. Host it on a Node-friendly service (Railway/Render/Fly/VPS) with PostgreSQL access, set `CORS_ORIGIN` to your Vercel domain, and point `VITE_API_URL` at it.
+
+### Hosted PostgreSQL with Vercel
+Vercel can connect to PostgreSQL through its Marketplace integrations; the database is hosted by the selected provider (for example, Neon), not by Vercel itself. The backend accepts the provider connection string from `DATABASE_URL` or `POSTGRES_URL`, while existing `DB_*` configuration remains supported. Add the connection string to the backend host's environment as well as configuring the integration in Vercel if the backend runs elsewhere. Initialize a new database with `node backend/scripts/init-database.js`; this creates the schema but does not migrate existing rows.

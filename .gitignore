@@ -22,8 +22,8 @@ npm-debug.log*
 logs/
 
 # Uploads (served from external directory in dev)
-uploads/
-backend/uploads/
+/uploads/
+/backend/uploads/
 
 # Editor / OS
 .vscode/

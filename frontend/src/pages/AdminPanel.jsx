@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, assetUrl } from '../api/client';
 import { useAuth } from '../context/AuthContext';
@@ -8,31 +8,32 @@ const slipUrl = (p) => !p ? '#' : assetUrl(p);
 const NAV_GROUPS = [
   {
     label: 'Overview',
-    items: [{ key: 'dashboard', label: 'Dashboard', icon: '◈' }],
+    items: [{ key: 'dashboard', label: 'Dashboard', icon: '?' }],
   },
   {
     label: 'Marketplace',
     items: [
-      { key: 'users', label: 'Users', icon: '◉' },
-      { key: 'orders', label: 'Orders', icon: '▣' },
-      { key: 'categories', label: 'Categories', icon: '▤' },
+      { key: 'users', label: 'Users', icon: '?' },
+      { key: 'products', label: 'Products', icon: '?' },
+      { key: 'orders', label: 'Orders', icon: '?' },
+      { key: 'categories', label: 'Categories', icon: '?' },
     ],
   },
   {
     label: 'Finance',
     items: [
-      { key: 'withdrawals', label: 'Withdrawals', icon: '⇩' },
-      { key: 'channels', label: 'Payment channels', icon: '▥' },
-      { key: 'slips', label: 'Payment slips', icon: '▦' },
+      { key: 'withdrawals', label: 'Withdrawals', icon: '?' },
+      { key: 'channels', label: 'Payment channels', icon: '?' },
+      { key: 'slips', label: 'Payment slips', icon: '?' },
     ],
   },
   {
     label: 'Content',
     items: [
-      { key: 'carousel', label: 'Carousel', icon: '▧' },
-      { key: 'social', label: 'Social links', icon: '◎' },
-      { key: 'support', label: 'Support links', icon: '☎' },
-      { key: 'settings', label: 'Settings', icon: '⚙' },
+      { key: 'carousel', label: 'Carousel', icon: '?' },
+      { key: 'social', label: 'Social links', icon: '?' },
+      { key: 'support', label: 'Support links', icon: '?' },
+      { key: 'settings', label: 'Settings', icon: '?' },
     ],
   },
 ];
@@ -40,6 +41,7 @@ const NAV_GROUPS = [
 const TITLES = {
   dashboard: { title: 'Command center', subtitle: 'A live overview of the BSDO marketplace.' },
   users: { title: 'Users', subtitle: 'Review accounts and control access.' },
+  products: { title: 'Products', subtitle: 'Review and manage every listing on the marketplace.' },
   orders: { title: 'Orders', subtitle: 'Track and update every customer order.' },
   categories: { title: 'Categories', subtitle: 'Organise the catalog structure.' },
   withdrawals: { title: 'Withdrawals', subtitle: 'Approve or reject seller payouts.' },
@@ -58,8 +60,13 @@ export default function AdminPanel() {
   const [counts, setCounts] = useState(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [users, setUsers] = useState([]);
+  const [products, setProducts] = useState([]);
   const [orders, setOrders] = useState([]);
   const [cats, setCats] = useState([]);
+  const [productQuery, setProductQuery] = useState('');
+  const [productStatusFilter, setProductStatusFilter] = useState('all');
+  const [editingProductId, setEditingProductId] = useState(null);
+  const [productForm, setProductForm] = useState({ name: '', description: '', image_url: '', price: '', stock: '', status: 'active', category_id: '', city: '', country: '', is_rental: 0 });
   const [withdrawals, setWithdrawals] = useState([]);
   const [channels, setChannels] = useState([]);
   const [slips, setSlips] = useState([]);
@@ -81,6 +88,11 @@ export default function AdminPanel() {
     try {
       if (tab === 'dashboard') setCounts((await api('/admin/dashboard')).data?.counts || null);
       if (tab === 'users') setUsers((await api('/admin/users')).data.users || []);
+      if (tab === 'products') {
+        const [pr, cr] = await Promise.all([api('/admin/products'), api('/admin/categories')]);
+        setProducts(pr.data.products || []);
+        setCats(cr.data.categories || []);
+      }
       if (tab === 'orders') setOrders((await api('/admin/orders')).data.orders || []);
       if (tab === 'categories') setCats((await api('/admin/categories')).data.categories || []);
       if (tab === 'withdrawals') setWithdrawals((await api('/admin/withdrawals')).data.withdrawals || []);
@@ -101,6 +113,34 @@ export default function AdminPanel() {
   const saveCat = async (e) => { e.preventDefault(); try { await api('/categories', { method: 'POST', body: JSON.stringify(catForm) }); setCatForm({ name: '', description: '', status: 'active' }); setMsg('Category created'); load(); } catch (e) { setErr(e.message); } };
   const delCat = async (id) => { if (!confirm('Delete category?')) return; await api(`/categories/${id}`, { method: 'DELETE' }); load(); };
 
+  const startEditProduct = (p) => {
+    setEditingProductId(p.id);
+    setProductForm({
+      name: p.name || '',
+      description: p.description || '',
+      image_url: p.image_url || '',
+      price: p.price ?? '',
+      stock: p.stock ?? 0,
+      status: p.status || 'active',
+      category_id: p.category_id || '',
+      city: p.city || '',
+      country: p.country || '',
+      is_rental: p.is_rental ? 1 : 0,
+    });
+    setMsg(''); setErr('');
+  };
+  const cancelEditProduct = () => { setEditingProductId(null); setProductForm({ name: '', description: '', image_url: '', price: '', stock: '', status: 'active', category_id: '', city: '', country: '', is_rental: 0 }); };
+  const saveProduct = async (e) => {
+    e.preventDefault();
+    if (!editingProductId) return;
+    try {
+      await api(`/admin/products/${editingProductId}`, { method: 'PUT', body: JSON.stringify({ ...productForm, price: Number(productForm.price), stock: Number(productForm.stock || 0), category_id: productForm.category_id ? Number(productForm.category_id) : null }) });
+      setMsg('Product updated'); cancelEditProduct(); load();
+    } catch (e) { setErr(e.message); }
+  };
+  const setProductStatus = async (id, status) => { try { await api(`/admin/products/${id}/status`, { method: 'PUT', body: JSON.stringify({ status }) }); setMsg('Product status updated'); load(); } catch (e) { setErr(e.message); } };
+  const delProduct = async (id) => { if (!confirm('Delete this product? This cannot be undone.')) return; try { await api(`/admin/products/${id}`, { method: 'DELETE' }); if (editingProductId === id) cancelEditProduct(); setMsg('Product deleted'); load(); } catch (e) { setErr(e.message); } };
+
   const updateWithdrawal = async (id, status) => { await api('/admin/withdrawals/update', { method: 'POST', body: JSON.stringify({ id, status }) }); load(); };
   const saveChannel = async (e) => { e.preventDefault(); await api('/admin/payment-channels', { method: 'POST', body: JSON.stringify(chForm) }); setChForm({ name: '', type: 'mobile_money', details: '', account_name: '', account_number: '', is_active: 1 }); load(); };
   const delChannel = async (id) => { if (!confirm('Delete channel?')) return; await api(`/admin/payment-channels/${id}`, { method: 'DELETE' }); load(); };
@@ -118,7 +158,7 @@ export default function AdminPanel() {
     return (
       <div className="admin-gate">
         <div className="admin-gate-card">
-          <span className="admin-gate-mark">◈</span>
+          <span className="admin-gate-mark">?</span>
           <h1>Admin console</h1>
           <p>Please sign in with an administrator account to continue.</p>
           <Link className="btn" to="/login">Go to login</Link>
@@ -130,7 +170,7 @@ export default function AdminPanel() {
     return (
       <div className="admin-gate">
         <div className="admin-gate-card">
-          <span className="admin-gate-mark">⛔</span>
+          <span className="admin-gate-mark">?</span>
           <h1>Restricted area</h1>
           <p>This console is only available to administrators.</p>
           <Link className="btn" to="/">Back to the store</Link>
@@ -141,17 +181,17 @@ export default function AdminPanel() {
 
   const meta = TITLES[tab] || TITLES.dashboard;
   const stats = [
-    { key: 'users', label: 'Users', icon: '◉', value: counts?.users, tab: 'users' },
-    { key: 'products', label: 'Products', icon: '▤', value: counts?.products, tab: 'categories' },
-    { key: 'orders', label: 'Orders', icon: '▣', value: counts?.orders, tab: 'orders' },
-    { key: 'live_streams', label: 'Live streams', icon: '◉', value: counts?.live_streams, tab: 'dashboard' },
+    { key: 'users', label: 'Users', icon: '?', value: counts?.users, tab: 'users' },
+    { key: 'products', label: 'Products', icon: '?', value: counts?.products, tab: 'products' },
+    { key: 'orders', label: 'Orders', icon: '?', value: counts?.orders, tab: 'orders' },
+    { key: 'live_streams', label: 'Live streams', icon: '?', value: counts?.live_streams, tab: 'dashboard' },
   ];
 
   return (
     <div className={`admin-shell ${sidebarOpen ? 'admin-sidebar-open' : ''}`}>
       <aside className="admin-sidebar">
         <div className="admin-brand">
-          <span className="admin-brand-mark">◈</span>
+          <span className="admin-brand-mark">?</span>
           <div>
             <strong>BSDO</strong>
             <span>ADMIN CONSOLE</span>
@@ -178,7 +218,7 @@ export default function AdminPanel() {
         </nav>
 
         <div className="admin-sidebar-footer">
-          <Link className="admin-store-link" to="/?browse=1">← View storefront</Link>
+          <Link className="admin-store-link" to="/?browse=1">? View storefront</Link>
           <div className="admin-user">
             <span className="admin-avatar">{(user.first_name || 'A').charAt(0)}{(user.last_name || '').charAt(0)}</span>
             <div>
@@ -194,14 +234,14 @@ export default function AdminPanel() {
 
       <div className="admin-main">
         <header className="admin-topbar">
-          <button className="admin-menu" type="button" onClick={() => setSidebarOpen((v) => !v)} aria-label="Toggle menu">☰</button>
+          <button className="admin-menu" type="button" onClick={() => setSidebarOpen((v) => !v)} aria-label="Toggle menu">?</button>
           <div className="admin-heading">
             <span className="admin-eyebrow">BSDO / Admin</span>
             <h1>{meta.title}</h1>
             <p>{meta.subtitle}</p>
           </div>
           <div className="admin-topbar-actions">
-            <Link className="admin-top-link" to="/?browse=1">Storefront ↗</Link>
+            <Link className="admin-top-link" to="/?browse=1">Storefront ?</Link>
             <span className="admin-pill">admin</span>
           </div>
         </header>
@@ -216,7 +256,7 @@ export default function AdminPanel() {
                 {stats.map((s) => (
                   <button key={s.key} type="button" className="admin-stat" onClick={() => go(s.tab)}>
                     <span className="admin-stat-icon" aria-hidden="true">{s.icon}</span>
-                    <span className="admin-stat-value">{s.value == null ? '—' : Number(s.value).toLocaleString()}</span>
+                    <span className="admin-stat-value">{s.value == null ? '�' : Number(s.value).toLocaleString()}</span>
                     <span className="admin-stat-label">{s.label}</span>
                   </button>
                 ))}
@@ -226,20 +266,20 @@ export default function AdminPanel() {
                 <section className="admin-panel">
                   <div className="admin-panel-head"><h2>Needs attention</h2></div>
                   <div className="admin-quick">
-                    <button type="button" onClick={() => go('withdrawals')}><span>⇩</span><strong>Withdrawals</strong><small>Approve seller payouts</small></button>
-                    <button type="button" onClick={() => go('slips')}><span>▦</span><strong>Payment slips</strong><small>Verify payment evidence</small></button>
-                    <button type="button" onClick={() => go('orders')}><span>▣</span><strong>Orders</strong><small>Update order status</small></button>
-                    <button type="button" onClick={() => go('users')}><span>◉</span><strong>Users</strong><small>Manage account access</small></button>
+                    <button type="button" onClick={() => go('withdrawals')}><span>?</span><strong>Withdrawals</strong><small>Approve seller payouts</small></button>
+                    <button type="button" onClick={() => go('slips')}><span>?</span><strong>Payment slips</strong><small>Verify payment evidence</small></button>
+                    <button type="button" onClick={() => go('orders')}><span>?</span><strong>Orders</strong><small>Update order status</small></button>
+                    <button type="button" onClick={() => go('users')}><span>?</span><strong>Users</strong><small>Manage account access</small></button>
                   </div>
                 </section>
 
                 <section className="admin-panel">
                   <div className="admin-panel-head"><h2>Quick setup</h2></div>
                   <div className="admin-quick">
-                    <button type="button" onClick={() => go('categories')}><span>▤</span><strong>Categories</strong><small>Shape the catalog</small></button>
-                    <button type="button" onClick={() => go('channels')}><span>▥</span><strong>Payment channels</strong><small>Add payout accounts</small></button>
-                    <button type="button" onClick={() => go('carousel')}><span>▧</span><strong>Carousel</strong><small>Feature products</small></button>
-                    <button type="button" onClick={() => go('settings')}><span>⚙</span><strong>Settings</strong><small>Store configuration</small></button>
+                    <button type="button" onClick={() => go('categories')}><span>?</span><strong>Categories</strong><small>Shape the catalog</small></button>
+                    <button type="button" onClick={() => go('channels')}><span>?</span><strong>Payment channels</strong><small>Add payout accounts</small></button>
+                    <button type="button" onClick={() => go('carousel')}><span>?</span><strong>Carousel</strong><small>Feature products</small></button>
+                    <button type="button" onClick={() => go('settings')}><span>?</span><strong>Settings</strong><small>Store configuration</small></button>
                   </div>
                 </section>
               </div>
@@ -255,6 +295,79 @@ export default function AdminPanel() {
                   <td><select value={u.status} onChange={e => setUserStatus(u.id, e.target.value)}><option>active</option><option>inactive</option><option>pending</option></select></td></tr>))}</tbody>
               </table>
             </section>
+          )}
+
+          {tab === 'products' && (
+            <div className="admin-split">
+              <section className="admin-panel">
+                <div className="admin-panel-head"><h2>{editingProductId ? 'Edit product' : 'Select a product'}</h2>{editingProductId && <button type="button" className="btn secondary" onClick={cancelEditProduct}>Cancel</button>}</div>
+                {!editingProductId ? (
+                  <p className="muted">Choose a product from the list to edit its details, or change status/delete directly from the table.</p>
+                ) : (
+                  <form className="form admin-form" onSubmit={saveProduct}>
+                    <label>Name<input value={productForm.name} onChange={e => setProductForm({ ...productForm, name: e.target.value })} required /></label>
+                    <label>Description<textarea value={productForm.description} onChange={e => setProductForm({ ...productForm, description: e.target.value })} rows={3} /></label>
+                    <label>Image URL<input value={productForm.image_url} onChange={e => setProductForm({ ...productForm, image_url: e.target.value })} /></label>
+                    <div className="two">
+                      <label>Price (RWF)<input type="number" min="0" step="0.01" value={productForm.price} onChange={e => setProductForm({ ...productForm, price: e.target.value })} required /></label>
+                      <label>Stock<input type="number" min="0" step="1" value={productForm.stock} onChange={e => setProductForm({ ...productForm, stock: e.target.value })} /></label>
+                    </div>
+                    <div className="two">
+                      <label>Status<select value={productForm.status} onChange={e => setProductForm({ ...productForm, status: e.target.value })}><option value="active">active</option><option value="inactive">inactive</option><option value="draft">draft</option><option value="sold">sold</option></select></label>
+                      <label>Category<select value={productForm.category_id} onChange={e => setProductForm({ ...productForm, category_id: e.target.value })}><option value="">Uncategorized</option>{cats.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+                    </div>
+                    <div className="two">
+                      <label>City<input value={productForm.city} onChange={e => setProductForm({ ...productForm, city: e.target.value })} /></label>
+                      <label>Country<input value={productForm.country} onChange={e => setProductForm({ ...productForm, country: e.target.value })} /></label>
+                    </div>
+                    <label className="admin-check"><input type="checkbox" checked={!!Number(productForm.is_rental)} onChange={e => setProductForm({ ...productForm, is_rental: e.target.checked ? 1 : 0 })} /><span>Rental product</span></label>
+                    <button className="btn" type="submit">Save product</button>
+                  </form>
+                )}
+              </section>
+
+              <section className="admin-panel">
+                <div className="admin-panel-head"><h2>All products</h2><span>{products.length} total</span></div>
+                <div className="form admin-form" style={{marginBottom:12}}>
+                  <div className="two">
+                    <label>Search<input placeholder="Name, seller, category..." value={productQuery} onChange={e => setProductQuery(e.target.value)} /></label>
+                    <label>Status<select value={productStatusFilter} onChange={e => setProductStatusFilter(e.target.value)}><option value="all">all</option><option value="active">active</option><option value="inactive">inactive</option><option value="draft">draft</option><option value="sold">sold</option></select></label>
+                  </div>
+                </div>
+                <table className="table admin-table">
+                  <thead><tr><th>ID</th><th>Product</th><th>Seller</th><th>Price</th><th>Stock</th><th>Status</th><th>Action</th></tr></thead>
+                  <tbody>{products
+                    .filter(p => {
+                      const q = productQuery.trim().toLowerCase();
+                      const matchesQ = !q || [p.name, p.seller_first_name, p.seller_last_name, p.seller_email, p.store_name, p.category_name].some(v => String(v || '').toLowerCase().includes(q));
+                      const matchesStatus = productStatusFilter === 'all' || p.status === productStatusFilter;
+                      return matchesQ && matchesStatus;
+                    })
+                    .map(p => (
+                    <tr key={p.id} style={editingProductId === p.id ? { outline: '2px solid #2f6b4f' } : undefined}>
+                      <td>{p.id}</td>
+                      <td>
+                        <div style={{display:'flex', gap:8, alignItems:'center'}}>
+                          {p.image_url ? <img src={assetUrl(p.image_url)} alt="" style={{width:36,height:36,objectFit:'cover',borderRadius:6,background:'#f3f3f3'}} /> : <span style={{width:36,height:36,borderRadius:6,background:'#f3f3f3',display:'inline-block'}} />}
+                          <div>
+                            <div>{p.name}</div>
+                            <div className="muted small">{p.category_name || 'Uncategorized'}</div>
+                          </div>
+                        </div>
+                      </td>
+                      <td>{p.store_name || ((p.seller_first_name || '') + ' ' + (p.seller_last_name || '')).trim() || '-'}<div className="muted small">{p.seller_email || ''}</div></td>
+                      <td>{Number(p.price).toLocaleString()}</td>
+                      <td>{p.stock}</td>
+                      <td><select value={p.status || 'active'} onChange={e => setProductStatus(p.id, e.target.value)}><option value="active">active</option><option value="inactive">inactive</option><option value="draft">draft</option><option value="sold">sold</option></select></td>
+                      <td style={{display:'flex', gap:6, flexWrap:'wrap'}}>
+                        <button type="button" className="btn secondary" onClick={() => startEditProduct(p)}>Edit</button>
+                        <button type="button" className="btn secondary" onClick={() => delProduct(p.id)}>Delete</button>
+                      </td>
+                    </tr>
+                  ))}</tbody>
+                </table>
+              </section>
+            </div>
           )}
 
           {tab === 'orders' && (

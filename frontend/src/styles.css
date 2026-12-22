@@ -455,6 +455,22 @@ button:focus:not(:focus-visible),a:focus:not(:focus-visible){outline:none}
 .cookie-actions{display:flex;gap:8px;flex-shrink:0}
 @media(max-width:760px){.footer-main{grid-template-columns:1fr 1fr;gap:26px 20px}.cookie-consent{left:10px;right:10px;bottom:10px;display:block;padding:16px}.cookie-actions{margin-top:14px}.cookie-actions .btn{flex:1}}
 @media(max-width:480px){.cookie-actions{flex-direction:column}.cookie-actions .btn{width:100%}}
+.home-carousel{position:relative;margin:0 0 42px;border-radius:22px;overflow:hidden;background:#173a29;min-height:260px;isolation:isolate}
+.carousel-slide{display:block;position:relative;min-height:260px;color:#fff}
+.carousel-image{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.carousel-placeholder{position:absolute;inset:0;display:grid;place-items:center;background:var(--green);color:var(--lime);font:800 32px Manrope,sans-serif}
+.carousel-shade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(15,42,29,.9) 0%,rgba(15,42,29,.5) 55%,rgba(15,42,29,.12) 100%)}
+.carousel-copy{position:relative;z-index:1;max-width:560px;padding:40px 48px}
+.carousel-copy .eyebrow{color:var(--lime)}
+.carousel-copy h2{margin:12px 0 8px;font:700 clamp(24px,3vw,34px)/1.15 Manrope,sans-serif;letter-spacing:-1px}
+.carousel-copy p{margin:0;color:#d8e2da;font-size:14px;line-height:1.6}
+.carousel-arrow{position:absolute;top:50%;transform:translateY(-50%);z-index:2;width:36px;height:36px;border:1px solid rgba(255,255,255,.3);border-radius:50%;background:rgba(15,42,29,.55);color:#fff;font-size:22px;line-height:1;cursor:pointer;transition:background .18s,color .18s}
+.carousel-arrow:hover{background:var(--lime);color:#173a29}
+.carousel-arrow.prev{left:14px}.carousel-arrow.next{right:14px}
+.carousel-dots{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);z-index:2;display:flex;gap:7px}
+.carousel-dots button{width:8px;height:8px;padding:0;border:0;border-radius:50%;background:rgba(255,255,255,.45);cursor:pointer}
+.carousel-dots button.active{width:22px;border-radius:6px;background:var(--lime)}
+@media(max-width:760px){.home-carousel,.carousel-slide{min-height:220px}.carousel-copy{padding:28px 22px 38px}.carousel-arrow{width:30px;height:30px;font-size:18px}}
 .invite-card{margin-bottom:24px;padding:20px;border:1px solid rgba(47,107,79,.22);border-radius:14px;background:linear-gradient(135deg,#f4f9f0,#ffffff)}
 .invite-card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:14px}
 .invite-card-head h2{margin:0 0 4px;font-size:18px}

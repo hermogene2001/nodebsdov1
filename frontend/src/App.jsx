@@ -17,6 +17,7 @@ import LegalPages from './pages/LegalPages';
 import CookieConsent, { openCookieSettings } from './components/CookieConsent';
 import SellerLayout from './components/SellerLayout';
 import FooterSocialLinks from './components/SocialLinks';
+import HomeCarousel from './components/HomeCarousel';
 
 function Nav() {
   const { user, logout } = useAuth();
@@ -95,6 +96,7 @@ function Home() {
           <button className="btn" type="submit">Find items <span aria-hidden="true">↗</span></button>
         </form>
       </section>
+      <HomeCarousel />
       <section className="category-section" aria-label="Shop by category">
         <div className="section-heading"><div><span className="eyebrow">A GOOD PLACE TO START</span><h2>Explore by category</h2></div><span className="catalog-note">Find just what you have in mind.</span></div>
         <div className="category-list">
@@ -263,7 +265,6 @@ function Register() {
         <label>Invitation code <span className="muted small">(optional)</span>
           <input value={form.referral_code||''} onChange={set('referral_code')} placeholder="e.g. SELLER000042" autoComplete="off" />
         </label>
-        {form.referral_code && <p className="muted small">The seller who invited you will be credited for this signup.</p>}
         <label>Password<input value={form.password} onChange={set('password')} type="password" required/></label>
         <label>Confirm password<input value={form.confirm_password} onChange={set('confirm_password')} type="password" required/></label>
         <div className="consent-check"><span>I agree to the <Link to="/legal/terms">Terms &amp; conditions</Link> and acknowledge the <Link to="/legal/privacy">Privacy policy</Link>.</span><input type="checkbox" aria-label="I agree to the terms and acknowledge the privacy policy" checked={termsAccepted} onChange={e=>setTermsAccepted(e.target.checked)} required /></div>

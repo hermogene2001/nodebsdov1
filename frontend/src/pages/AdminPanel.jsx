@@ -8,32 +8,32 @@ const slipUrl = (p) => !p ? '#' : assetUrl(p);
 const NAV_GROUPS = [
   {
     label: 'Overview',
-    items: [{ key: 'dashboard', label: 'Dashboard', icon: '?' }],
+    items: [{ key: 'dashboard', label: 'Dashboard', icon: '\u25C8' }],
   },
   {
     label: 'Marketplace',
     items: [
-      { key: 'users', label: 'Users', icon: '?' },
-      { key: 'products', label: 'Products', icon: '?' },
-      { key: 'orders', label: 'Orders', icon: '?' },
-      { key: 'categories', label: 'Categories', icon: '?' },
+      { key: 'users', label: 'Users', icon: '\u25C9' },
+      { key: 'products', label: 'Products', icon: '\u25A6' },
+      { key: 'orders', label: 'Orders', icon: '\u2261' },
+      { key: 'categories', label: 'Categories', icon: '\u2630' },
     ],
   },
   {
     label: 'Finance',
     items: [
-      { key: 'withdrawals', label: 'Withdrawals', icon: '?' },
-      { key: 'channels', label: 'Payment channels', icon: '?' },
-      { key: 'slips', label: 'Payment slips', icon: '?' },
+      { key: 'withdrawals', label: 'Withdrawals', icon: '$' },
+      { key: 'channels', label: 'Payment channels', icon: '\u25C7' },
+      { key: 'slips', label: 'Payment slips', icon: '\u25A4' },
     ],
   },
   {
     label: 'Content',
     items: [
-      { key: 'carousel', label: 'Carousel', icon: '?' },
-      { key: 'social', label: 'Social links', icon: '?' },
-      { key: 'support', label: 'Support links', icon: '?' },
-      { key: 'settings', label: 'Settings', icon: '?' },
+      { key: 'carousel', label: 'Carousel', icon: '\u25A3' },
+      { key: 'social', label: 'Social links', icon: '\u25CE' },
+      { key: 'support', label: 'Support links', icon: '\u2709' },
+      { key: 'settings', label: 'Settings', icon: '\u2699' },
     ],
   },
 ];
@@ -158,7 +158,7 @@ export default function AdminPanel() {
     return (
       <div className="admin-gate">
         <div className="admin-gate-card">
-          <span className="admin-gate-mark">?</span>
+          <span className="admin-gate-mark">\u26A0</span>
           <h1>Admin console</h1>
           <p>Please sign in with an administrator account to continue.</p>
           <Link className="btn" to="/login">Go to login</Link>
@@ -170,7 +170,7 @@ export default function AdminPanel() {
     return (
       <div className="admin-gate">
         <div className="admin-gate-card">
-          <span className="admin-gate-mark">?</span>
+          <span className="admin-gate-mark">\u26A0</span>
           <h1>Restricted area</h1>
           <p>This console is only available to administrators.</p>
           <Link className="btn" to="/">Back to the store</Link>
@@ -181,17 +181,17 @@ export default function AdminPanel() {
 
   const meta = TITLES[tab] || TITLES.dashboard;
   const stats = [
-    { key: 'users', label: 'Users', icon: '?', value: counts?.users, tab: 'users' },
-    { key: 'products', label: 'Products', icon: '?', value: counts?.products, tab: 'products' },
-    { key: 'orders', label: 'Orders', icon: '?', value: counts?.orders, tab: 'orders' },
-    { key: 'live_streams', label: 'Live streams', icon: '?', value: counts?.live_streams, tab: 'dashboard' },
+    { key: 'users', label: 'Users', icon: '\u25C9', value: counts?.users, tab: 'users' },
+    { key: 'products', label: 'Products', icon: '\u25A6', value: counts?.products, tab: 'products' },
+    { key: 'orders', label: 'Orders', icon: '\u2261', value: counts?.orders, tab: 'orders' },
+    { key: 'live_streams', label: 'Live streams', icon: '\u25C9', value: counts?.live_streams, tab: 'dashboard' },
   ];
 
   return (
     <div className={`admin-shell ${sidebarOpen ? 'admin-sidebar-open' : ''}`}>
       <aside className="admin-sidebar">
         <div className="admin-brand">
-          <span className="admin-brand-mark">?</span>
+          <span className="admin-brand-mark">\u25C6</span>
           <div>
             <strong>BSDO</strong>
             <span>ADMIN CONSOLE</span>
@@ -256,7 +256,7 @@ export default function AdminPanel() {
                 {stats.map((s) => (
                   <button key={s.key} type="button" className="admin-stat" onClick={() => go(s.tab)}>
                     <span className="admin-stat-icon" aria-hidden="true">{s.icon}</span>
-                    <span className="admin-stat-value">{s.value == null ? '�' : Number(s.value).toLocaleString()}</span>
+                    <span className="admin-stat-value">{s.value == null ? '\u2014' : Number(s.value).toLocaleString()}</span>
                     <span className="admin-stat-label">{s.label}</span>
                   </button>
                 ))}

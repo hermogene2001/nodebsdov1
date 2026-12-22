@@ -24,7 +24,7 @@ function Nav() {
   return (
     <header className={`nav${menuOpen ? ' menu-open' : ''}`}>
       <Link className="brand" to="/"><img className="brand-logo" src="/logo.jpg" alt="BSDO Sale home"/><span>BSDO<span className="brand-light">SALE</span></span></Link>
-      <button className="menu-toggle" type="button" aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'} aria-expanded={menuOpen} aria-controls="site-navigation" onClick={()=>setMenuOpen(open=>!open)}><span>{menuOpen ? '×' : '☰'}</span><span className="menu-toggle-label">Menu</span></button>
+      <button className="menu-toggle" type="button" aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'} aria-expanded={menuOpen} aria-controls="site-navigation" onClick={()=>setMenuOpen(open=>!open)}><span>{menuOpen ? '\u2715' : '\u2630'}</span><span className="menu-toggle-label">Menu</span></button>
       <nav className="links" id="site-navigation" onClick={()=>setMenuOpen(false)}>
         <Link to="/">Products</Link>
         <Link to="/cart">Cart</Link>

@@ -71,6 +71,7 @@ export default function AdminPanel() {
   const [channels, setChannels] = useState([]);
   const [slips, setSlips] = useState([]);
   const [carousel, setCarousel] = useState([]);
+  const [editingCarouselId, setEditingCarouselId] = useState(null);
   const [social, setSocial] = useState([]);
   const [support, setSupport] = useState([]);
   const [settings, setSettings] = useState([]);
@@ -106,7 +107,7 @@ export default function AdminPanel() {
   };
   useEffect(() => { if (user?.role === 'admin') load(); }, [user, tab]);
 
-  const go = (key) => { setTab(key); setSidebarOpen(false); setMsg(''); setErr(''); };
+  const go = (key) => { setTab(key); setSidebarOpen(false); setMsg(''); setErr(''); setEditingCarouselId(null); setCarForm({ title: '', description: '', image_path: '', link_url: '', sort_order: 0, is_active: 1 }); };
 
   const setUserStatus = async (id, status) => { await api(`/admin/users/${id}/status`, { method: 'PUT', body: JSON.stringify({ status }) }); load(); };
   const setOrderStatus = async (id, status) => { await api(`/orders/${id}/status`, { method: 'PUT', body: JSON.stringify({ status }) }); load(); };
@@ -146,8 +147,30 @@ export default function AdminPanel() {
   const delChannel = async (id) => { if (!confirm('Delete channel?')) return; await api(`/admin/payment-channels/${id}`, { method: 'DELETE' }); load(); };
   const setSlipStatus = async (id, status) => { await api(`/admin/payment-slips/${id}/status`, { method: 'PUT', body: JSON.stringify({ status }) }); load(); };
 
-  const saveCarousel = async (e) => { e.preventDefault(); try { await api('/admin/carousel', { method: 'POST', body: JSON.stringify(carForm) }); setCarForm({ title: '', description: '', image_path: '', link_url: '', sort_order: 0, is_active: 1 }); setMsg('Carousel item created'); load(); } catch (e) { setErr(e.message); } };
-  const delCarousel = async (id) => { if (!confirm('Delete carousel item?')) return; await api(`/admin/carousel/${id}`, { method: 'DELETE' }); load(); };
+  const emptyCarForm = { title: '', description: '', image_path: '', link_url: '', sort_order: 0, is_active: 1 };
+  const startEditCarousel = (c) => {
+    setEditingCarouselId(c.id);
+    setCarForm({ title: c.title || '', description: c.description || '', image_path: c.image_path || '', link_url: c.link_url || '', sort_order: c.sort_order ?? 0, is_active: c.is_active ? 1 : 0 });
+    setMsg(''); setErr('');
+  };
+  const cancelEditCarousel = () => { setEditingCarouselId(null); setCarForm(emptyCarForm); };
+  const saveCarousel = async (e) => {
+    e.preventDefault();
+    try {
+      const payload = { ...carForm, sort_order: Number(carForm.sort_order || 0), is_active: carForm.is_active ? 1 : 0 };
+      if (editingCarouselId) {
+        await api(`/admin/carousel/${editingCarouselId}`, { method: 'PUT', body: JSON.stringify(payload) });
+        setMsg('Carousel item updated');
+        cancelEditCarousel();
+      } else {
+        await api('/admin/carousel', { method: 'POST', body: JSON.stringify(payload) });
+        setCarForm(emptyCarForm);
+        setMsg('Carousel item created');
+      }
+      load();
+    } catch (e) { setErr(e.message); }
+  };
+  const delCarousel = async (id) => { if (!confirm('Delete carousel item?')) return; try { await api(`/admin/carousel/${id}`, { method: 'DELETE' }); if (editingCarouselId === id) cancelEditCarousel(); setMsg('Carousel item deleted'); load(); } catch (e) { setErr(e.message); } };
   const saveSocial = async (e) => { e.preventDefault(); try { await api('/admin/social-links', { method: 'POST', body: JSON.stringify(socForm) }); setSocForm({ name: '', url: '', icon: '', is_active: 1, sort_order: 0 }); setMsg('Social link created'); load(); } catch (e) { setErr(e.message); } };
   const delSocial = async (id) => { if (!confirm('Delete social link?')) return; await api(`/admin/social-links/${id}`, { method: 'DELETE' }); load(); };
   const saveSupport = async (e) => { e.preventDefault(); try { await api('/admin/support-links', { method: 'POST', body: JSON.stringify(supForm) }); setSupForm({ name: '', url: '', description: '', icon: '', is_active: 1, sort_order: 0 }); setMsg('Support link created'); load(); } catch (e) { setErr(e.message); } };
@@ -447,20 +470,20 @@ export default function AdminPanel() {
           {tab === 'carousel' && (
             <div className="admin-split">
               <section className="admin-panel">
-                <div className="admin-panel-head"><h2>Add carousel item</h2></div>
+                <div className="admin-panel-head"><h2>{editingCarouselId ? 'Edit carousel item' : 'Add carousel item'}</h2>{editingCarouselId && <button type="button" className="btn secondary" onClick={cancelEditCarousel}>Cancel</button>}</div>
                 <form className="form admin-form" onSubmit={saveCarousel}>
                   <label>Title<input value={carForm.title} onChange={e => setCarForm({ ...carForm, title: e.target.value })} required /></label>
                   <label>Image URL<input value={carForm.image_path} onChange={e => setCarForm({ ...carForm, image_path: e.target.value })} /></label>
                   <div className="two"><label>Link URL<input value={carForm.link_url} onChange={e => setCarForm({ ...carForm, link_url: e.target.value })} /></label><label>Sort order<input type="number" value={carForm.sort_order} onChange={e => setCarForm({ ...carForm, sort_order: e.target.value })} /></label></div>
                   <label>Description<input value={carForm.description} onChange={e => setCarForm({ ...carForm, description: e.target.value })} /></label>
                   <label className="admin-check"><input type="checkbox" checked={!!Number(carForm.is_active)} onChange={e => setCarForm({ ...carForm, is_active: e.target.checked ? 1 : 0 })} /><span>Active</span></label>
-                  <button className="btn" type="submit">Create carousel item</button>
+                  <button className="btn" type="submit">{editingCarouselId ? 'Save changes' : 'Create carousel item'}</button>
                 </form>
               </section>
               <section className="admin-panel">
                 <div className="admin-panel-head"><h2>Carousel items</h2><span>{carousel.length} total</span></div>
                 <table className="table admin-table"><thead><tr><th>ID</th><th>Title</th><th>Image</th><th>Link</th><th>Sort</th><th>Active</th><th></th></tr></thead>
-                  <tbody>{carousel.map(c => (<tr key={c.id}><td>{c.id}</td><td>{c.title}</td><td className="small">{c.image_path}</td><td className="small">{c.link_url}</td><td>{c.sort_order}</td><td>{String(!!c.is_active)}</td><td><button className="btn secondary" onClick={() => delCarousel(c.id)}>Delete</button></td></tr>))}</tbody>
+                  <tbody>{carousel.map(c => (<tr key={c.id} style={editingCarouselId === c.id ? { outline: '2px solid #2f6b4f' } : undefined}><td>{c.id}</td><td>{c.title}</td><td className="small">{c.image_path}</td><td className="small">{c.link_url}</td><td>{c.sort_order}</td><td>{String(!!c.is_active)}</td><td className="admin-row-actions"><button type="button" className="btn secondary" onClick={() => startEditCarousel(c)}>Edit</button><button type="button" className="btn secondary" onClick={() => delCarousel(c.id)}>Delete</button></td></tr>))}</tbody>
                 </table>
               </section>
             </div>

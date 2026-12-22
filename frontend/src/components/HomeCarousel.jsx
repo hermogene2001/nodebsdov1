@@ -52,41 +52,45 @@ export default function HomeCarousel() {
         const img = assetUrl(slide.image_path || slide.image_url);
         const content = (
           <>
-            {img
-              ? <img className="carousel-image" src={img} alt={slide.title || 'Featured'} loading={i === 0 ? 'eager' : 'lazy'} />
-              : <div className="carousel-placeholder">BSDO <span aria-hidden="true">✳</span></div>}
-            <div className="carousel-shade" />
             <div className="carousel-copy">
               <span className="eyebrow"><span className="eyebrow-dot" /> FEATURED ON BSDO SALE</span>
               {slide.title && <h2>{slide.title}</h2>}
               {slide.description && <p>{slide.description}</p>}
+              {items.length > 1 && (
+                <div className="carousel-controls">
+                  <button type="button" className="carousel-arrow prev" aria-label="Previous slide" tabIndex={active ? 0 : -1} onClick={prev}>‹</button>
+                  <div className="carousel-dots">
+                    {items.map((it, j) => (
+                      <button
+                        key={it.id}
+                        type="button"
+                        className={j === index ? 'active' : ''}
+                        aria-label={`Show slide ${j + 1}`}
+                        aria-current={j === index ? 'true' : undefined}
+                        tabIndex={active ? 0 : -1}
+                        onClick={() => goTo(j, j > index ? 1 : -1)}
+                      />
+                    ))}
+                  </div>
+                  <button type="button" className="carousel-arrow next" aria-label="Next slide" tabIndex={active ? 0 : -1} onClick={next}>›</button>
+                </div>
+              )}
+            </div>
+            <div className="carousel-media">
+              {slide.link_url
+                ? <a className="carousel-media-link" href={slide.link_url} target="_blank" rel="noreferrer noopener" tabIndex={active ? 0 : -1}>
+                    {img ? <img className="carousel-image" src={img} alt={slide.title || 'Featured'} loading={i === 0 ? 'eager' : 'lazy'} /> : <div className="carousel-placeholder">BSDO <span aria-hidden="true">✳</span></div>}
+                  </a>
+                : (img ? <img className="carousel-image" src={img} alt={slide.title || 'Featured'} loading={i === 0 ? 'eager' : 'lazy'} /> : <div className="carousel-placeholder">BSDO <span aria-hidden="true">✳</span></div>)}
             </div>
           </>
         );
         return (
           <div key={slide.id} className={`carousel-slide ${active ? 'is-active' : ''}`} aria-hidden={!active}>
-            {slide.link_url
-              ? <a className="carousel-slide-link" href={slide.link_url} target="_blank" rel="noreferrer noopener" tabIndex={active ? 0 : -1}>{content}</a>
-              : <div className="carousel-slide-link">{content}</div>}
+            <div className="carousel-slide-link">{content}</div>
           </div>
         );
       })}
-      {items.length > 1 && <>
-        <button type="button" className="carousel-arrow prev" aria-label="Previous slide" onClick={prev}>‹</button>
-        <button type="button" className="carousel-arrow next" aria-label="Next slide" onClick={next}>›</button>
-        <div className="carousel-dots">
-          {items.map((it, i) => (
-            <button
-              key={it.id}
-              type="button"
-              className={i === index ? 'active' : ''}
-              aria-label={`Show slide ${i + 1}`}
-              aria-current={i === index ? 'true' : undefined}
-              onClick={() => goTo(i, i > index ? 1 : -1)}
-            />
-          ))}
-        </div>
-      </>}
     </section>
   );
 }

@@ -16,6 +16,7 @@ import Profile from './pages/Profile';
 import LegalPages from './pages/LegalPages';
 import CookieConsent, { openCookieSettings } from './components/CookieConsent';
 import SellerLayout from './components/SellerLayout';
+import FooterSocialLinks from './components/SocialLinks';
 
 function Nav() {
   const { user, logout } = useAuth();
@@ -417,6 +418,7 @@ export default function App() {
           <div className="footer-brand-block">
             <Link className="footer-brand" to="/"><img className="brand-logo" src="/logo.jpg" alt="BSDO Sale home"/><span>BSDO<span className="brand-light">SALE</span></span></Link>
             <p>Good finds, local makers, and a marketplace that brings Rwanda closer.</p>
+            <FooterSocialLinks />
           </div>
           <div className="footer-nav-block">
             <span className="footer-label">EXPLORE</span>

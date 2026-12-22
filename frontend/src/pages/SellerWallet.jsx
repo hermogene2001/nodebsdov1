@@ -55,6 +55,38 @@ export default function SellerWallet() {
     finally { setSlipBusy(false); }
   };
 
+  const inviteUrl = code ? `${window.location.origin}/register?ref=${encodeURIComponent(code)}` : '';
+
+  const copyInvite = async () => {
+    if (!inviteUrl) return;
+    setErr(''); setMsg('');
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(inviteUrl);
+      } else {
+        const el = document.createElement('textarea');
+        el.value = inviteUrl;
+        el.style.position = 'fixed';
+        el.style.opacity = '0';
+        document.body.appendChild(el);
+        el.select();
+        document.execCommand('copy');
+        document.body.removeChild(el);
+      }
+      setMsg('Invitation link copied! Share it with new users.');
+    } catch (_) { setErr('Could not copy automatically. Please select and copy the link.'); }
+  };
+
+  const shareInvite = async () => {
+    if (!inviteUrl) return;
+    const data = { title: 'Join BSDO Sale', text: `Join BSDO Sale using my invitation code ${code}`, url: inviteUrl };
+    if (navigator.share) {
+      try { await navigator.share(data); return; }
+      catch (e) { if (e?.name === 'AbortError') return; }
+    }
+    window.open(`https://wa.me/?text=${encodeURIComponent(`${data.text} ${inviteUrl}`)}`, '_blank', 'noopener,noreferrer');
+  };
+
   if(!user) return <div className="container"><p>Please login.</p></div>;
   return (
     <div className="container">
@@ -65,6 +97,23 @@ export default function SellerWallet() {
         <div className="stat"><div className="num">{refs.length}</div><div className="muted">Referrals</div></div>
         <div className="stat"><div className="muted small">Seller code</div><div style={{fontWeight:700}}>{code || '-'}</div></div>
       </div>
+
+      {user?.role === 'seller' && code && (
+        <section className="invite-card">
+          <div className="invite-card-head">
+            <div>
+              <h2>Invite new users</h2>
+              <p className="muted small">Share your invitation link or code. New users who register with it are credited to you.</p>
+            </div>
+            <span className="invite-code">{code}</span>
+          </div>
+          <div className="invite-link-row">
+            <input aria-label="Your invitation link" value={inviteUrl} readOnly onFocus={e=>e.target.select()} />
+            <button type="button" className="btn" onClick={copyInvite}>Copy link</button>
+            <button type="button" className="btn secondary" onClick={shareInvite}>Share</button>
+          </div>
+        </section>
+      )}
 
       <h2>Request withdrawal</h2>
       <form className="form" onSubmit={submit} style={{marginBottom:20}}>

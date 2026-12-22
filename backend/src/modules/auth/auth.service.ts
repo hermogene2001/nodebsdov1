@@ -67,11 +67,13 @@ export class AuthService {
     // Referral handling (best-effort, schema may vary)
     if (dto.referral_code) {
       try {
-        const ref = await this.db.queryOne('SELECT seller_id FROM seller_codes WHERE seller_code = ? LIMIT 1', [dto.referral_code.trim()]);
+        const code = dto.referral_code.trim().toUpperCase();
+        const ref = await this.db.queryOne('SELECT seller_id, seller_code FROM seller_codes WHERE seller_code = ? LIMIT 1', [code]);
         if (ref && ref.seller_id !== userId) {
           await this.db.execute(
-            "INSERT INTO referrals (inviter_id, invitee_id, invitee_role, created_at) VALUES (?, ?, 'client', NOW())",
-            [ref.seller_id, userId]
+            `INSERT INTO referrals (inviter_id, invitee_id, invitee_role, referral_code, reward_to_inviter, reward_to_invitee, created_at)
+             VALUES (?, ?, ?, ?, 0.20, 0.00, NOW())`,
+            [ref.seller_id, userId, role || 'client', ref.seller_code]
           );
         }
       } catch (_) { /* ignore if schema differs */ }

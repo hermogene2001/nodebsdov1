@@ -244,18 +244,26 @@ function ForgotPassword() {
 
 function Register() {
   const { register } = useAuth(); const nav = useNavigate();
-  const [form,setForm]=useState({first_name:'',last_name:'',email:'',password:'',confirm_password:'',role:'client'});
+  const initialRef = () => {
+    const params = new URLSearchParams(window.location.search);
+    return params.get('ref') || params.get('invite') || params.get('referral_code') || '';
+  };
+  const [form,setForm]=useState({first_name:'',last_name:'',email:'',password:'',confirm_password:'',role:'client',referral_code:initialRef()});
   const [err,setErr]=useState('');
   const [termsAccepted,setTermsAccepted]=useState(false);
   const set=(k)=>(e)=>setForm({...form,[k]:e.target.value});
   return (
     <div className="container narrow">
       <h1>Register</h1>
-      <form className="form" onSubmit={async (e)=>{e.preventDefault(); setErr(''); try{ await register({...form, terms_accepted:termsAccepted, privacy_acknowledged:termsAccepted, terms_version:'2026-12-19', privacy_version:'2026-12-19'}); nav('/'); } catch(e){ setErr(e.message);} }}>
+      <form className="form" onSubmit={async (e)=>{e.preventDefault(); setErr(''); try{ await register({...form, referral_code:(form.referral_code||'').trim() || undefined, terms_accepted:termsAccepted, privacy_acknowledged:termsAccepted, terms_version:'2026-12-19', privacy_version:'2026-12-19'}); nav('/'); } catch(e){ setErr(e.message);} }}>
         <div className="two"><label>First name<input value={form.first_name} onChange={set('first_name')} required/></label><label>Last name<input value={form.last_name} onChange={set('last_name')} required/></label></div>
         <label>Email<input value={form.email} onChange={set('email')} type="email" required/></label>
         <label>Role<select value={form.role} onChange={set('role')}><option value="client">Client</option><option value="seller">Seller</option></select></label>
         {form.role==='seller' && <><label>Store name<input value={form.store_name||''} onChange={set('store_name')} required /></label><label>Business type<input value={form.business_type||''} onChange={set('business_type')} required /></label></>}
+        <label>Invitation code <span className="muted small">(optional)</span>
+          <input value={form.referral_code||''} onChange={set('referral_code')} placeholder="e.g. SELLER000042" autoComplete="off" />
+        </label>
+        {form.referral_code && <p className="muted small">The seller who invited you will be credited for this signup.</p>}
         <label>Password<input value={form.password} onChange={set('password')} type="password" required/></label>
         <label>Confirm password<input value={form.confirm_password} onChange={set('confirm_password')} type="password" required/></label>
         <div className="consent-check"><span>I agree to the <Link to="/legal/terms">Terms &amp; conditions</Link> and acknowledge the <Link to="/legal/privacy">Privacy policy</Link>.</span><input type="checkbox" aria-label="I agree to the terms and acknowledge the privacy policy" checked={termsAccepted} onChange={e=>setTermsAccepted(e.target.checked)} required /></div>
@@ -316,6 +324,7 @@ function SellerDash() {
     { icon: '✉', label: 'Answer buyers', hint: 'Open your inbox', to: '/seller/inquiries' },
     { icon: '◉', label: 'Go live', hint: 'Start a shopping stream', to: '/seller/live' },
     { icon: '◈', label: 'Get paid', hint: 'Balance and payouts', to: '/seller/wallet' },
+    { icon: '\u2733', label: 'Invite & earn', hint: 'Copy your invitation link', to: '/seller/wallet' },
   ];
   return (
     <div className="seller-dash">

@@ -121,3 +121,6 @@ The **frontend** (`frontend/`) is Vercel-ready (Vite build + SPA rewrites in `fr
 
 ### Hosted PostgreSQL with Vercel
 Vercel can connect to PostgreSQL through its Marketplace integrations; the database is hosted by the selected provider (for example, Neon), not by Vercel itself. The backend accepts the provider connection string from `DATABASE_URL` or `POSTGRES_URL`, while existing `DB_*` configuration remains supported. Add the connection string to the backend host's environment as well as configuring the integration in Vercel if the backend runs elsewhere. Initialize a new database with `node backend/scripts/init-database.js`; this creates the schema but does not migrate existing rows.
+
+## Mobile apps (Android & iOS)
+`mobile/` contains Capacitor projects for Android and iOS (`store.bsdosale.app`, app name **BSDO Sale**) that load `https://www.bsdosale.store` directly in a WebView — all content is rendered from the website only. Navigation is gated to `bsdosale.store` domains; external links open in the device browser. CI builds are configured in `.github/workflows/mobile-android.yml` (APK) and `codemagic.yaml` (signed IPA). See `mobile/README.md` for build and store submission instructions.

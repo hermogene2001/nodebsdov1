@@ -1,0 +1,69 @@
+workflows:
+  ios-appstore:
+    name: BSDO Sale iOS (App Store)
+    max_build_duration: 60
+    environment:
+      groups:
+        - appstore_connect   # Add APP_STORE_CONNECT_API_KEY_ID, APP_STORE_CONNECT_API_ISSUER_ID, APP_STORE_CONNECT_API_KEY (P8)
+      vars:
+        BUNDLE_ID: store.bsdosale.app
+      node: 24
+      xcode: latest
+    scripts:
+      - name: Initialize keychain
+        script: keychain initialize
+
+      - name: Fetch App Store signing files
+        script: app-store-connect fetch-signing-files "$BUNDLE_ID" --type IOS_APP_STORE --create
+
+      - name: Install certificate and provisioning profile
+        script: |
+          keychain add-certificates
+          xcode-project use-profiles
+
+      - name: Install dependencies
+        script: cd mobile && npm ci
+
+      - name: Sync Capacitor iOS
+        script: cd mobile && npx cap sync ios
+
+      - name: Build signed IPA
+        script: xcode-project build-ipa --project "mobile/ios/App/App.xcodeproj" --scheme "App"
+
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+
+  ios-adhoc:
+    name: BSDO Sale iOS (Ad-hoc / TestFlight)
+    max_build_duration: 60
+    environment:
+      groups:
+        - appstore_connect
+      vars:
+        BUNDLE_ID: store.bsdosale.app
+      node: 24
+      xcode: latest
+    scripts:
+      - name: Initialize keychain
+        script: keychain initialize
+
+      - name: Fetch Ad-hoc signing files
+        script: app-store-connect fetch-signing-files "$BUNDLE_ID" --type IOS_APP_ADHOC --create
+
+      - name: Install certificate and provisioning profile
+        script: |
+          keychain add-certificates
+          xcode-project use-profiles
+
+      - name: Install dependencies
+        script: cd mobile && npm ci
+
+      - name: Sync Capacitor iOS
+        script: cd mobile && npx cap sync ios
+
+      - name: Build IPA
+        script: xcode-project build-ipa --project "mobile/ios/App/App.xcodeproj" --scheme "App"
+
+    artifacts:
+      - build/ios/ipa/*.ipa

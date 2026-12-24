@@ -1,0 +1,22 @@
+{
+  "name": "bsdosale-mobile",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "BSDO Sale Android and iOS apps rendering https://www.bsdosale.store",
+  "scripts": {
+    "sync": "cap sync",
+    "android:open": "cap open android",
+    "ios:open": "cap open ios"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/ios": "^9.2.1"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^9.2.1",
+    "typescript": "^7.1.2"
+  }
+}

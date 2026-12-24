@@ -15,7 +15,8 @@ connection comes live from the website domain.
 
 | Path | Purpose |
 | --- | --- |
-| `capacitor.config.ts` | App ID, remote URL, allowed navigation, splash/status bar |
+| `capacitor.config.ts` | App ID, remote URL, allowed navigation, HTTPS scheme |
+| `android/app/src/main/res/values/colors.xml`, `ios/App/App/Info.plist` | Brand-colored status bar and native splash |
 | `assets/icon.png`, `assets/splash.png` | Source artwork generated from `../logo.jpg` |
 | `www/index.html` | Required Capacitor placeholder (never shown; remote URL loads immediately) |
 | `android/` | Android Studio / Gradle project |

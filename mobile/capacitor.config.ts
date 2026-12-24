@@ -20,20 +20,6 @@ const config: CapacitorConfig = {
       '*.bsdosale.store',
     ],
   },
-
-  plugins: {
-    SplashScreen: {
-      launchShowDuration: 800,
-      backgroundColor: '#173a29',
-      showSpinner: false,
-      androidSplashResourceName: 'splash',
-    },
-    StatusBar: {
-      style: 'LIGHT',
-      backgroundColor: '#173a29',
-      overlaysWebView: false,
-    },
-  },
 };
 
 export default config;

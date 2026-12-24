@@ -17,6 +17,7 @@ import LegalPages from './pages/LegalPages';
 import CookieConsent, { openCookieSettings } from './components/CookieConsent';
 import SellerLayout from './components/SellerLayout';
 import FooterSocialLinks from './components/SocialLinks';
+import AppDownload from './components/AppDownload';
 import HomeCarousel from './components/HomeCarousel';
 
 function Nav() {
@@ -452,6 +453,7 @@ export default function App() {
             <a href="https://hermogene.vercel.app/" target="_blank" rel="noreferrer">Hermonova Capital <span aria-hidden="true">↗</span></a>
           </div>
         </div>
+        <AppDownload />
         <div className="footer-bottom">
           <span>© {new Date().getFullYear()} BSDO Sale. All rights reserved.</span>
           <span className="footer-location"><i /> Built for Rwanda</span>

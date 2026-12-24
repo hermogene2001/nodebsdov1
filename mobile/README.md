@@ -39,6 +39,13 @@ npx cap open ios          # Xcode
 > shell) for Capacitor's SPM symlinks. Run iOS sync/build on macOS or in Codemagic CI. The
 > generated Xcode project is already committed, so macOS CI simply runs `npx cap sync ios`.
 
+## Downloads
+
+The footer on `https://www.bsdosale.store` links to the Android APK hosted on a public
+[GitHub Release](https://github.com/hermogene2001/nodebsdov1/releases/tag/v1.0.0):
+`https://github.com/hermogene2001/nodebsdov1/releases/download/v1.0.0/bsdosale-v1.0.0.apk`.
+The iOS button is shown as "Coming soon" until a signed IPA / TestFlight build is published.
+
 ## CI builds
 
 ### Android APK (GitHub Actions)

@@ -88,7 +88,7 @@ function Home() {
         <div className="hero-copy">
           <span className="eyebrow"><span className="eyebrow-dot" /> LOCAL FINDS, GOOD FINDS</span>
           <h1>Discover something<br/><em>worth keeping.</em></h1>
-          <p>Shop unique finds from independent sellers across Rwanda. Find your next favorite, all in one place.</p>
+          <p>Shop unique finds from independent sellers all around the world. Find your next favorite, all in one place.</p>
           <div className="hero-actions"><a className="btn hero-shop-btn" href="#catalog">Explore the marketplace <span aria-hidden="true">↓</span></a><Link className="hero-live-link" to="/live"><span className="live-dot"/> Watch live shopping <span aria-hidden="true">↗</span></Link></div>
         </div>
         <form className="search" onSubmit={(e)=>{e.preventDefault(); load(q);}}>

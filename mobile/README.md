@@ -48,6 +48,15 @@ The footer on `https://www.bsdosale.store` links to the Android APK hosted on a 
 `https://github.com/hermogene2001/nodebsdov1/releases/download/v1.0.0/bsdosale-v1.0.0.apk`.
 The iOS button is shown as "Coming soon" until a signed IPA / TestFlight build is published.
 
+## Install on iPhone today (no Apple Developer account needed)
+
+The website is also an installable PWA: open `https://www.bsdosale.store` in Safari on iPhone/iPad,
+tap **Share → Add to Home Screen**, and BSDO Sale launches full-screen with its own icon from
+`frontend/public/manifest.webmanifest` and `frontend/public/apple-touch-icon.png`.
+The service worker (`frontend/public/sw.js`) is intentionally minimal — it never caches or
+intercepts requests, so all content stays live from the website. This works immediately, while
+App Store/TestFlight enrollment is in progress.
+
 ## CI builds
 
 ### Android APK (GitHub Actions)

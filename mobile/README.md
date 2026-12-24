@@ -21,8 +21,9 @@ connection comes live from the website domain.
 | `www/index.html` | Required Capacitor placeholder (never shown; remote URL loads immediately) |
 | `android/` | Android Studio / Gradle project |
 | `ios/App/App.xcodeproj` | Xcode project (Swift Package Manager via `ios/App/CapApp-SPM`) |
-| `.github/workflows/mobile-android.yml` | GitHub Actions: builds installable APK |
-| `../codemagic.yaml` | Codemagic: builds signed iOS IPA (App Store & Ad-hoc) |
+| `../.github/workflows/mobile-android.yml` | GitHub Actions: builds installable APK |
+| `../.github/workflows/mobile-ios.yml` | GitHub Actions (macOS runner): builds signed iOS IPA / TestFlight |
+| `../codemagic.yaml` | Codemagic alternative: builds signed iOS IPA (App Store & Ad-hoc) |
 
 ## Local development
 
@@ -35,9 +36,10 @@ npx cap open android      # Android Studio
 npx cap open ios          # Xcode
 ```
 
-> **Windows note:** `npx cap sync ios` needs symlink privileges (Developer Mode or an elevated
-> shell) for Capacitor's SPM symlinks. Run iOS sync/build on macOS or in Codemagic CI. The
-> generated Xcode project is already committed, so macOS CI simply runs `npx cap sync ios`.
+> **Windows note:** Apple requires macOS + Xcode to compile and sign an `.ipa`, so iOS builds
+> cannot run on Windows. Use the GitHub Actions macOS workflow below (or Codemagic), or build on
+> a Mac. `npx cap sync ios` also needs symlink privileges on Windows; the generated Xcode project
+> is already committed, so macOS CI simply runs `npx cap sync ios`.
 
 ## Downloads
 
@@ -63,11 +65,33 @@ Generate a keystore locally with:
 keytool -genkey -v -keystore release.keystore -alias bsdosale -keyalg RSA -keysize 2048 -validity 10000
 ```
 
-### iOS IPA (Codemagic)
-Connect the `appstore_connect` environment group (App Store Connect API key with App Manager
-access) in Codemagic, then run the **BSDO Sale iOS (App Store)** or **BSDO Sale iOS (Ad-hoc /
-TestFlight)** workflow. Codemagic fetches the signing certificate and provisioning profile for
-`store.bsdosale.app`, runs `npx cap sync ios`, and produces a signed `.ipa`.
+### iOS IPA (GitHub Actions on macOS — no Mac required)
+The `.github/workflows/mobile-ios.yml` workflow runs on GitHub's `macos-latest` runner, syncs
+Capacitor, and uses Xcode automatic signing with an App Store Connect API key to produce a signed
+App Store `.ipa`. It runs manually via **Actions → Build BSDO Sale iOS IPA → Run workflow**.
+
+One-time setup (Apple Developer Program enrollment, $99/yr, is required):
+
+1. Enroll at [developer.apple.com/programs](https://developer.apple.com/programs) and copy your
+   **Team ID** from Account → Membership.
+2. In [App Store Connect](https://appstoreconnect.apple.com) → **Users and Access → Integrations →
+   App Store Connect API**, generate an API key with **App Manager** access. Download the `.p8`
+   file and note the **Key ID** and **Issuer ID**.
+3. Create an app record for bundle ID `store.bsdosale.app` (or let Xcode automatic signing create
+   it on the first build).
+4. Add these repository secrets under **Settings → Secrets and variables → Actions**:
+   - `APPLE_TEAM_ID` — your 10-character Team ID
+   - `APP_STORE_CONNECT_API_KEY_ID` — key ID from step 2
+   - `APP_STORE_CONNECT_API_ISSUER_ID` — issuer ID from step 2
+   - `APP_STORE_CONNECT_API_KEY` — base64 contents of the `.p8` file
+     (Windows: `[Convert]::ToBase64String([IO.File]::ReadAllBytes('AuthKey_XXXX.p8'))`;
+     macOS: `base64 -i AuthKey_XXXX.p8 | tr -d '\n'`)
+5. Run the workflow. The signed `.ipa` is uploaded as the `bsdosale-ios-ipa` artifact. Tick
+   **Upload the signed IPA to TestFlight** when running the workflow to submit it directly.
+
+**Codemagic alternative:** connect the `appstore_connect` environment group in Codemagic and run
+the **BSDO Sale iOS (App Store)** or **BSDO Sale iOS (Ad-hoc / TestFlight)** workflow in
+`codemagic.yaml`.
 
 To build locally on macOS instead:
 ```bash

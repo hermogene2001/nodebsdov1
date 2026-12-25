@@ -212,7 +212,7 @@ export default function AdminPanel() {
     return (
       <div className="admin-gate">
         <div className="admin-gate-card">
-          <span className="admin-gate-mark">\u26A0</span>
+          <span className="admin-gate-mark"><AdminIcon name="alert" /></span>
           <h1>Admin console</h1>
           <p>Please sign in with an administrator account to continue.</p>
           <Link className="btn" to="/login">Go to login</Link>
@@ -224,7 +224,7 @@ export default function AdminPanel() {
     return (
       <div className="admin-gate">
         <div className="admin-gate-card">
-          <span className="admin-gate-mark">\u26A0</span>
+          <span className="admin-gate-mark"><AdminIcon name="alert" /></span>
           <h1>Restricted area</h1>
           <p>This console is only available to administrators.</p>
           <Link className="btn" to="/">Back to the store</Link>

@@ -225,7 +225,8 @@
 /* ---- gate screens ---- */
 .admin-gate{display:grid;place-items:center;flex:1;min-height:100vh;width:100%;padding:32px;background:radial-gradient(90% 80% at 50% 0%,#17301f,#0d1511)}
 .admin-gate-card{max-width:420px;padding:40px 38px;border:1px solid rgba(255,255,255,.1);border-radius:20px;background:rgba(20,38,27,.82);color:#e7efe7;text-align:center;box-shadow:0 30px 70px rgba(0,0,0,.4)}
-.admin-gate-mark{display:grid;place-items:center;width:56px;height:56px;margin:0 auto 18px;border-radius:16px;background:linear-gradient(145deg,#c6e97f,#9ec95b);color:#17301f;font-size:26px;font-weight:800}
+.admin-gate-mark{display:grid;place-items:center;width:56px;height:56px;margin:0 auto 18px;border-radius:16px;background:linear-gradient(145deg,#c6e97f,#9ec95b);color:#17301f}
+.admin-gate-mark .admin-icon{width:28px;height:28px;stroke-width:2}
 .admin-gate-card h1{margin:0 0 8px;font:800 24px Manrope,sans-serif;letter-spacing:-.6px;color:#fff}
 .admin-gate-card p{margin:0 0 22px;color:#a9bcae;font-size:13px;line-height:1.6}
 .admin-gate-card .btn{background:#c6e97f;color:#17301f}
@@ -264,6 +265,7 @@
   .admin-stat-value{font-size:23px}
   .admin-stat-label{font-size:9.5px}
   .admin-panel-head{padding:13px 15px}
+  .admin-quick{grid-template-columns:1fr}
   .admin-quick button{
     display:grid;grid-template-columns:36px 1fr;grid-template-rows:auto auto;
     align-items:center;column-gap:12px;padding:12px 15px;

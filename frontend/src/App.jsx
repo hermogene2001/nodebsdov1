@@ -398,8 +398,6 @@ export default function App() {
   const isSeller = location.pathname === '/seller' || location.pathname.startsWith('/seller/');
   const isConsole = isAdmin || isSeller;
 
-  if (authLoading) return <BootScreen />;
-
   // Console users land in their own workspace instead of the customer storefront.
   // "View marketplace" links use /?browse=1, which flags the tab so they can
   // keep browsing the shop until the site is opened in a fresh tab.
@@ -416,6 +414,8 @@ export default function App() {
     try { browsing = sessionStorage.getItem('bsdo_browse_store') === '1'; } catch {}
     if (!browsing) nav(role === 'admin' ? '/admin' : '/seller', { replace: true });
   }, [user, location.pathname, location.search, nav]);
+
+  if (authLoading) return <BootScreen />;
 
   return (
     <div className={isAdmin ? 'app app-admin' : isSeller ? 'app app-seller' : 'app'}>

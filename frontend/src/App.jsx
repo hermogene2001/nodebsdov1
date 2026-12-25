@@ -65,7 +65,7 @@ function Home() {
   const [categoryId, setCategoryId] = useState('');
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
-  const { user, loading: authLoading } = useAuth();
+  const { user } = useAuth();
   const load = async (query=q, selectedCategory=categoryId) => {
     setLoading(true);
     setLoadError('');
@@ -393,7 +393,7 @@ function AdminDash() {
 export default function App() {
   const location = useLocation();
   const nav = useNavigate();
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const isAdmin = location.pathname === '/admin' || location.pathname.startsWith('/admin/');
   const isSeller = location.pathname === '/seller' || location.pathname.startsWith('/seller/');
   const isConsole = isAdmin || isSeller;

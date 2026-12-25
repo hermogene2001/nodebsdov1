@@ -2,38 +2,39 @@ import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, assetUrl } from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import AdminIcon from '../components/AdminIcon';
 
 const slipUrl = (p) => !p ? '#' : assetUrl(p);
 
 const NAV_GROUPS = [
   {
     label: 'Overview',
-    items: [{ key: 'dashboard', label: 'Dashboard', icon: '\u25C8' }],
+    items: [{ key: 'dashboard', label: 'Dashboard', icon: 'dashboard' }],
   },
   {
     label: 'Marketplace',
     items: [
-      { key: 'users', label: 'Users', icon: '\u25C9' },
-      { key: 'products', label: 'Products', icon: '\u25A6' },
-      { key: 'orders', label: 'Orders', icon: '\u2261' },
-      { key: 'categories', label: 'Categories', icon: '\u2630' },
+      { key: 'users', label: 'Users', icon: 'users' },
+      { key: 'products', label: 'Products', icon: 'products' },
+      { key: 'orders', label: 'Orders', icon: 'orders' },
+      { key: 'categories', label: 'Categories', icon: 'categories' },
     ],
   },
   {
     label: 'Finance',
     items: [
-      { key: 'withdrawals', label: 'Withdrawals', icon: '$' },
-      { key: 'channels', label: 'Payment channels', icon: '\u25C7' },
-      { key: 'slips', label: 'Payment slips', icon: '\u25A4' },
+      { key: 'withdrawals', label: 'Withdrawals', icon: 'withdrawals' },
+      { key: 'channels', label: 'Payment channels', icon: 'channels' },
+      { key: 'slips', label: 'Payment slips', icon: 'slips' },
     ],
   },
   {
     label: 'Content',
     items: [
-      { key: 'carousel', label: 'Carousel', icon: '\u25A3' },
-      { key: 'social', label: 'Social links', icon: '\u25CE' },
-      { key: 'support', label: 'Support links', icon: '\u2709' },
-      { key: 'settings', label: 'Settings', icon: '\u2699' },
+      { key: 'carousel', label: 'Carousel', icon: 'carousel' },
+      { key: 'social', label: 'Social links', icon: 'social' },
+      { key: 'support', label: 'Support links', icon: 'support' },
+      { key: 'settings', label: 'Settings', icon: 'settings' },
     ],
   },
 ];
@@ -234,17 +235,17 @@ export default function AdminPanel() {
 
   const meta = TITLES[tab] || TITLES.dashboard;
   const stats = [
-    { key: 'users', label: 'Users', icon: '\u25C9', value: counts?.users, tab: 'users' },
-    { key: 'products', label: 'Products', icon: '\u25A6', value: counts?.products, tab: 'products' },
-    { key: 'orders', label: 'Orders', icon: '\u2261', value: counts?.orders, tab: 'orders' },
-    { key: 'live_streams', label: 'Live streams', icon: '\u25C9', value: counts?.live_streams, tab: 'dashboard' },
+    { key: 'users', label: 'Users', icon: 'users', value: counts?.users, tab: 'users' },
+    { key: 'products', label: 'Products', icon: 'products', value: counts?.products, tab: 'products' },
+    { key: 'orders', label: 'Orders', icon: 'orders', value: counts?.orders, tab: 'orders' },
+    { key: 'live_streams', label: 'Live streams', icon: 'live_streams', value: counts?.live_streams, tab: 'dashboard' },
   ];
 
   return (
     <div className={`admin-shell ${sidebarOpen ? 'admin-sidebar-open' : ''}`}>
       <aside className="admin-sidebar">
         <div className="admin-brand">
-          <span className="admin-brand-mark">\u25C6</span>
+          <span className="admin-brand-mark"><AdminIcon name="store" /></span>
           <div>
             <strong>BSDO</strong>
             <span>ADMIN CONSOLE</span>
@@ -262,7 +263,7 @@ export default function AdminPanel() {
                   className={`admin-nav-item ${tab === item.key ? 'active' : ''}`}
                   onClick={() => go(item.key)}
                 >
-                  <span className="admin-nav-icon" aria-hidden="true">{item.icon}</span>
+                  <span className="admin-nav-icon"><AdminIcon name={item.icon} /></span>
                   <span>{item.label}</span>
                 </button>
               ))}
@@ -271,7 +272,7 @@ export default function AdminPanel() {
         </nav>
 
         <div className="admin-sidebar-footer">
-          <Link className="admin-store-link" to="/?browse=1">? View storefront</Link>
+          <Link className="admin-store-link" to="/?browse=1"><AdminIcon name="store" /> View storefront</Link>
           <div className="admin-user">
             <span className="admin-avatar">{(user.first_name || 'A').charAt(0)}{(user.last_name || '').charAt(0)}</span>
             <div>
@@ -287,14 +288,14 @@ export default function AdminPanel() {
 
       <div className="admin-main">
         <header className="admin-topbar">
-          <button className="admin-menu" type="button" onClick={() => setSidebarOpen((v) => !v)} aria-label="Toggle menu">?</button>
+          <button className="admin-menu" type="button" onClick={() => setSidebarOpen((v) => !v)} aria-label="Toggle menu" aria-expanded={sidebarOpen}><AdminIcon name={sidebarOpen ? 'close' : 'menu'} /></button>
           <div className="admin-heading">
             <span className="admin-eyebrow">BSDO / Admin</span>
             <h1>{meta.title}</h1>
             <p>{meta.subtitle}</p>
           </div>
           <div className="admin-topbar-actions">
-            <Link className="admin-top-link" to="/?browse=1">Storefront ?</Link>
+            <Link className="admin-top-link" to="/?browse=1"><AdminIcon name="external" /> Storefront</Link>
             <span className="admin-pill">admin</span>
           </div>
         </header>
@@ -308,7 +309,7 @@ export default function AdminPanel() {
               <div className="admin-stats">
                 {stats.map((s) => (
                   <button key={s.key} type="button" className="admin-stat" onClick={() => go(s.tab)}>
-                    <span className="admin-stat-icon" aria-hidden="true">{s.icon}</span>
+                    <span className="admin-stat-icon"><AdminIcon name={s.icon} /></span>
                     <span className="admin-stat-value">{s.value == null ? '\u2014' : Number(s.value).toLocaleString()}</span>
                     <span className="admin-stat-label">{s.label}</span>
                   </button>
@@ -319,20 +320,20 @@ export default function AdminPanel() {
                 <section className="admin-panel">
                   <div className="admin-panel-head"><h2>Needs attention</h2></div>
                   <div className="admin-quick">
-                    <button type="button" onClick={() => go('withdrawals')}><span>?</span><strong>Withdrawals</strong><small>Approve seller payouts</small></button>
-                    <button type="button" onClick={() => go('slips')}><span>?</span><strong>Payment slips</strong><small>Verify payment evidence</small></button>
-                    <button type="button" onClick={() => go('orders')}><span>?</span><strong>Orders</strong><small>Update order status</small></button>
-                    <button type="button" onClick={() => go('users')}><span>?</span><strong>Users</strong><small>Manage account access</small></button>
+                    <button type="button" onClick={() => go('withdrawals')}><span><AdminIcon name="withdrawals" /></span><strong>Withdrawals</strong><small>Approve seller payouts</small></button>
+                    <button type="button" onClick={() => go('slips')}><span><AdminIcon name="slips" /></span><strong>Payment slips</strong><small>Verify payment evidence</small></button>
+                    <button type="button" onClick={() => go('orders')}><span><AdminIcon name="orders" /></span><strong>Orders</strong><small>Update order status</small></button>
+                    <button type="button" onClick={() => go('users')}><span><AdminIcon name="users" /></span><strong>Users</strong><small>Manage account access</small></button>
                   </div>
                 </section>
 
                 <section className="admin-panel">
                   <div className="admin-panel-head"><h2>Quick setup</h2></div>
                   <div className="admin-quick">
-                    <button type="button" onClick={() => go('categories')}><span>?</span><strong>Categories</strong><small>Shape the catalog</small></button>
-                    <button type="button" onClick={() => go('channels')}><span>?</span><strong>Payment channels</strong><small>Add payout accounts</small></button>
-                    <button type="button" onClick={() => go('carousel')}><span>?</span><strong>Carousel</strong><small>Feature products</small></button>
-                    <button type="button" onClick={() => go('settings')}><span>?</span><strong>Settings</strong><small>Store configuration</small></button>
+                    <button type="button" onClick={() => go('categories')}><span><AdminIcon name="categories" /></span><strong>Categories</strong><small>Shape the catalog</small></button>
+                    <button type="button" onClick={() => go('channels')}><span><AdminIcon name="channels" /></span><strong>Payment channels</strong><small>Add payout accounts</small></button>
+                    <button type="button" onClick={() => go('carousel')}><span><AdminIcon name="carousel" /></span><strong>Carousel</strong><small>Feature products</small></button>
+                    <button type="button" onClick={() => go('settings')}><span><AdminIcon name="settings" /></span><strong>Settings</strong><small>Store configuration</small></button>
                   </div>
                 </section>
               </div>

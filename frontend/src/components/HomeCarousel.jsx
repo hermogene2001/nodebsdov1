@@ -1,10 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { api, assetUrl } from '../api/client';
+import { Skeleton } from './Loading';
 
 const INTERVAL = 5500;
 
 export default function HomeCarousel() {
   const [items, setItems] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [index, setIndex] = useState(0);
   const [direction, setDirection] = useState(1);
   const [paused, setPaused] = useState(false);
@@ -14,7 +16,8 @@ export default function HomeCarousel() {
     let active = true;
     api('/carousel')
       .then((r) => { if (active) setItems(r.data?.items || []); })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, []);
 
@@ -34,6 +37,18 @@ export default function HomeCarousel() {
     return () => clearInterval(timer.current);
   }, [items.length, paused, index]);
 
+  if (loading) return (
+    <section className="home-carousel is-loading" aria-label="Loading featured highlights" role="status">
+      <div className="carousel-skeleton-copy">
+        <Skeleton className="carousel-skeleton-eyebrow" />
+        <Skeleton className="carousel-skeleton-title" />
+        <Skeleton className="carousel-skeleton-title short" />
+        <Skeleton className="carousel-skeleton-text" />
+        <Skeleton className="carousel-skeleton-text short" />
+      </div>
+      <div className="carousel-skeleton-media"><Skeleton className="carousel-skeleton-img" /></div>
+    </section>
+  );
   if (!items.length) return null;
 
   return (

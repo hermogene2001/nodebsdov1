@@ -1,6 +1,7 @@
 ﻿import React, { useEffect, useState } from 'react';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import { LoadingState, Spinner, SkeletonCards } from '../components/Loading';
 
 export default function Inquiries({ initialMode } = {}) {
   const { user } = useAuth();
@@ -10,6 +11,8 @@ export default function Inquiries({ initialMode } = {}) {
   const [text, setText] = useState('');
   const [err, setErr] = useState('');
   const [mode, setMode] = useState(initialMode || 'buyer'); // buyer|seller
+  const [loading, setLoading] = useState(true);
+  const [sending, setSending] = useState(false);
 
   const loadList = async () => {
     setErr('');
@@ -28,6 +31,7 @@ export default function Inquiries({ initialMode } = {}) {
         if (requestedId && inquiries.some(i => Number(i.id) === requestedId)) await loadThread(requestedId);
       }
     } catch (e) { setErr(e.message); }
+    finally { setLoading(false); }
   };
 
   const loadThread = async (id) => {
@@ -44,11 +48,13 @@ export default function Inquiries({ initialMode } = {}) {
   const send = async (e) => {
     e.preventDefault();
     if (!text.trim() || !active) return;
+    setSending(true);
     try {
       await api(`/inquiries/${active}/messages`, { method:'POST', body: JSON.stringify({ message: text }) });
       setText('');
       await loadThread(active);
     } catch (e) { setErr(e.message); }
+    finally { setSending(false); }
   };
 
   const deleteMessage = async (messageId) => {
@@ -73,7 +79,7 @@ export default function Inquiries({ initialMode } = {}) {
         <div className="card" style={{padding:0, overflow:'hidden'}}>
           <div style={{padding:12, borderBottom:'1px solid #e5e7eb', fontWeight:700}}>Conversations</div>
           <div style={{maxHeight:500, overflow:'auto'}}>
-            {items.map(i => (
+             {loading ? <><LoadingState compact text="Loading conversations…" /><SkeletonCards count={3} /></> : items.map(i => (
               <button type="button" key={i.id} aria-pressed={active===i.id} onClick={()=>loadThread(i.id)} style={{display:'block',width:'100%',padding:12,border:0,borderBottom:'1px solid #f3f4f6',cursor:'pointer',background:active===i.id?'#eef2ff':'#fff',color:'inherit',textAlign:'left'}}>
                 <div style={{fontWeight:600}}>{i.product_name || `Product #${i.product_id}`}</div>
                 <div className="muted small">{i.subject || 'Inquiry'}</div>
@@ -107,7 +113,7 @@ export default function Inquiries({ initialMode } = {}) {
           {thread && (
             <form onSubmit={send} style={{display:'flex', gap:8, padding:12, borderTop:'1px solid #e5e7eb'}}>
               <input value={text} onChange={e=>setText(e.target.value)} placeholder="Type a message..." />
-              <button className="btn" type="submit">Send</button>
+               <button className="btn" type="submit" disabled={sending}>{sending && <Spinner />} {sending ? 'Sending…' : 'Send'}</button>
             </form>
           )}
         </div>

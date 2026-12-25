@@ -1,6 +1,7 @@
 ﻿import React, { useEffect, useState } from 'react';
 import { api, uploadImage, assetUrl } from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import { LoadingState, Spinner, SkeletonTable } from '../components/Loading';
 
 const empty = { name:'', description:'', price:'', stock:'0', category_id:'', image_url:'', status:'active', is_rental:0, city:'', country:'' };
 
@@ -13,6 +14,8 @@ export default function SellerProducts() {
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [deleting, setDeleting] = useState(null);
   const [rightsConfirmed, setRightsConfirmed] = useState(false);
 
   const load = async () => {
@@ -20,7 +23,7 @@ export default function SellerProducts() {
     setItems(p.data.products || []);
     setCats(c.data.categories || []);
   };
-  useEffect(() => { if (user) load().catch(e=>setErr(e.message)); }, [user]);
+  useEffect(() => { if (user) load().catch(e=>setErr(e.message)).finally(() => setLoading(false)); }, [user]);
 
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.type === 'checkbox' ? (e.target.checked ? 1 : 0) : e.target.value });
 
@@ -63,8 +66,10 @@ export default function SellerProducts() {
 
   const del = async (id) => {
     if (!confirm('Delete this product?')) return;
-    await api(`/products/${id}`, { method: 'DELETE' });
-    await load();
+    setDeleting(id); setErr('');
+    try { await api(`/products/${id}`, { method: 'DELETE' }); await load(); }
+    catch (e) { setErr(e.message); }
+    finally { setDeleting(null); }
   };
 
   if (!user) return <div className="container"><p>Please login.</p></div>;
@@ -110,12 +115,12 @@ export default function SellerProducts() {
           </div>
         </div>}
         <div className="row">
-          <button className="btn" type="submit" disabled={busy || !rightsConfirmed}>{busy ? 'Saving...' : (editing ? 'Update product' : 'Create product')}</button>
+          <button className="btn" type="submit" disabled={busy || !rightsConfirmed}>{busy && <Spinner />} {busy ? 'Saving...' : (editing ? 'Update product' : 'Create product')}</button>
           {editing && <button type="button" className="btn secondary" onClick={()=>{setEditing(null); setForm(empty); setRightsConfirmed(false);}}>Cancel editing</button>}
         </div>
       </form>
 
-      <table className="table">
+      {loading ? <><LoadingState compact text="Loading your products…" tone="seller" /><SkeletonTable rows={4} cols={6} tone="seller" /></> : <table className="table">
         <thead><tr><th>ID</th><th>Name</th><th>Price</th><th>Stock</th><th>Status</th><th></th></tr></thead>
         <tbody>
           {items.map(p => (
@@ -127,13 +132,13 @@ export default function SellerProducts() {
               <td>{p.status}</td>
               <td style={{display:'flex',gap:8}}>
                 <button className="btn secondary" aria-label={`Edit ${p.name}`} onClick={()=>edit(p)}>Edit</button>
-                <button className="btn secondary" aria-label={`Delete ${p.name}`} onClick={()=>del(p.id)}>Delete</button>
+                <button className="btn secondary" aria-label={`Delete ${p.name}`} disabled={deleting === p.id} onClick={()=>del(p.id)}>{deleting === p.id && <Spinner />} {deleting === p.id ? 'Deleting…' : 'Delete'}</button>
               </td>
             </tr>
           ))}
           {!items.length && <tr><td colSpan="6" className="muted">No products yet.</td></tr>}
         </tbody>
-      </table>
+      </table>}
     </div>
   );
 }

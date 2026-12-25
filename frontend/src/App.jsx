@@ -19,11 +19,13 @@ import SellerLayout from './components/SellerLayout';
 import FooterSocialLinks from './components/SocialLinks';
 import AppDownload from './components/AppDownload';
 import HomeCarousel from './components/HomeCarousel';
+import { BootScreen, LoadingState, Spinner, Skeleton, SkeletonGrid, SkeletonTable, SkeletonDetail } from './components/Loading';
 
 function Nav() {
   const { user, logout } = useAuth();
   const nav = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
   return (
     <header className={`nav${menuOpen ? ' menu-open' : ''}`}>
       <Link className="brand" to="/"><img className="brand-logo" src="/logo.jpg" alt="BSDO Sale home"/><span>BSDO<span className="brand-light">SALE</span></span></Link>
@@ -43,7 +45,7 @@ function Nav() {
         {user ? (
           <>
           <span className="user-greeting">Hi, {user.first_name}</span>
-            <button className="btn secondary" onClick={async () => { await logout(); nav('/'); }}>Logout</button>
+            <button className="btn secondary" disabled={signingOut} onClick={async () => { setSigningOut(true); try { await logout(); nav('/'); } finally { setSigningOut(false); } }}>{signingOut && <Spinner />} {signingOut ? 'Signing out…' : 'Logout'}</button>
           </>
         ) : (
           <>
@@ -63,7 +65,7 @@ function Home() {
   const [categoryId, setCategoryId] = useState('');
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const load = async (query=q, selectedCategory=categoryId) => {
     setLoading(true);
     setLoadError('');
@@ -109,7 +111,7 @@ function Home() {
       <section className="catalog-section" id="catalog">
       <div className="catalog-heading"><div><span className="eyebrow">THE MARKETPLACE</span><h2>{categoryId ? categories.find(c=>String(c.id)===String(categoryId))?.name || 'Explore products' : q ? `Results for “${q}”` : 'Fresh from the community'}</h2></div><span className="catalog-note">{products.length} items to explore</span></div>
       {loadError && <div className="catalog-error"><span>{loadError}</span><button className="btn secondary" onClick={()=>load()}>Try again</button></div>}
-      {loading ? <div className="loading-state"><span className="loader"/>Finding good things...</div> : (
+      {loading ? <><LoadingState compact text="Finding good things…" /><SkeletonGrid count={8} /></> : (
         <div className="grid">
           {products.map(p => (
             <Link to={`/products/${p.id}`} className="card product" key={p.id}>
@@ -139,27 +141,40 @@ function Home() {
 function ProductDetail() {
   const { id } = useParams();
   const [p, setP] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [adding, setAdding] = useState(false);
+  const [sending, setSending] = useState(false);
   const [msg, setMsg] = useState('');
   const [inqMsg, setInqMsg] = useState('');
   const [inqStatus, setInqStatus] = useState('');
   const [inqLinkId, setInqLinkId] = useState(null);
   const [inquiryConsent, setInquiryConsent] = useState(false);
   const { user } = useAuth();
-  useEffect(() => { (async ()=>{ try{ const r=await api(`/products/detail?id=${id}`); setP(r.data.product);} catch(e){ setMsg(e.message);} })(); }, [id]);
+  useEffect(() => {
+    let active = true;
+    setLoading(true); setMsg('');
+    (async ()=>{ try{ const r=await api(`/products/detail?id=${id}`); if (active) setP(r.data.product);} catch(e){ if (active) setMsg(e.message);} finally { if (active) setLoading(false);} })();
+    return () => { active = false; };
+  }, [id]);
   const addToCart = async () => {
+    setAdding(true);
     try { await api('/cart/add', { method:'POST', body: JSON.stringify({ product_id: Number(id), quantity: 1 }) }); setMsg('Added to cart.'); }
     catch(e){ setMsg(e.message); }
+    finally { setAdding(false); }
   };
   const sendInquiry = async (e) => {
     e.preventDefault();
     setInqStatus('');
     setInqLinkId(null);
+    setSending(true);
     try {
       const r = await api('/inquiries/create', { method:'POST', body: JSON.stringify({ product_id: Number(id), subject: `Inquiry about ${p?.name || 'product'}`, message: inqMsg, consent_confirmed: inquiryConsent, consent_version: '2026-12-19' }) });
       setInqMsg(''); setInqStatus('Inquiry sent.'); setInqLinkId(r.data.inquiry_id);
     } catch(e){ setInqStatus(e.message); }
+    finally { setSending(false); }
   };
-  if (!p) return <div className="container"><p>{msg || 'Loading...'}</p></div>;
+  if (loading) return <SkeletonDetail />;
+  if (!p) return <div className="container"><p>{msg || 'Product not found.'}</p></div>;
   return (
     <div className="container detail">
       <div className="detail-img">{p.image_url ? <img src={assetUrl(p.image_url)} alt={p.name} /> : <div className="placeholder">No image</div>}</div>
@@ -169,7 +184,7 @@ function ProductDetail() {
         <p className="price">{Number(p.price).toLocaleString()} RWF</p>
         <p>{p.description || 'No description.'}</p>
         <p className="muted small">Stock: {p.stock} {p.city ? `| ${p.city}` : ''} {p.country ? `, ${p.country}` : ''}</p>
-        {user ? <button className="btn" onClick={addToCart}>Add to cart</button> : <Link className="btn" to="/login">Login to buy</Link>}
+        {user ? <button className="btn" onClick={addToCart} disabled={adding}>{adding && <Spinner />} {adding ? 'Adding…' : 'Add to cart'}</button> : <Link className="btn" to="/login">Login to buy</Link>}
         {msg && <p className="msg">{msg}</p>}
         <hr style={{margin:'20px 0', border:'none', borderTop:'1px solid #e5e7eb'}} />
         <h3>Ask the seller</h3>
@@ -177,7 +192,7 @@ function ProductDetail() {
           <form onSubmit={sendInquiry} className="form" style={{padding:0,border:'none'}}>
             <div className="consent-check"><span>Your message and account name will be shared with this seller to answer your question.</span><input type="checkbox" aria-label="I agree to share my message and account name with this seller" checked={inquiryConsent} onChange={e=>setInquiryConsent(e.target.checked)} required /></div>
             <label>Message to seller<textarea aria-label="Message to seller" value={inqMsg} onChange={e=>setInqMsg(e.target.value)} rows={3} placeholder="Write your question..." required /></label>
-            <button className="btn secondary" type="submit" disabled={!inquiryConsent}>Send inquiry to seller</button>
+            <button className="btn secondary" type="submit" disabled={!inquiryConsent || sending}>{sending && <Spinner />} {sending ? 'Sending…' : 'Send inquiry to seller'}</button>
             {inqStatus && <p className="msg">{inqStatus} {inqLinkId && <Link className="text-link" to={`/inquiries?inquiry=${inqLinkId}`}>View this conversation ↗</Link>}</p>}
           </form>
         ) : <p className="muted">Login to contact the seller.</p>}
@@ -188,15 +203,15 @@ function ProductDetail() {
 
 function Login() {
   const { login } = useAuth(); const nav = useNavigate();
-  const [email,setEmail]=useState(''); const [password,setPassword]=useState(''); const [err,setErr]=useState('');
+  const [email,setEmail]=useState(''); const [password,setPassword]=useState(''); const [err,setErr]=useState(''); const [busy,setBusy]=useState(false);
   return (
     <div className="container narrow">
       <h1>Login</h1>
-      <form className="form" onSubmit={async (e)=>{e.preventDefault(); setErr(''); try{ const r = await login(email,password); const role = r?.data?.user?.role; nav(role === 'admin' ? '/admin' : role === 'seller' ? '/seller' : '/'); } catch(e){ setErr(e.message);} }}>
+      <form className="form" onSubmit={async (e)=>{e.preventDefault(); setErr(''); setBusy(true); try{ const r = await login(email,password); const role = r?.data?.user?.role; nav(role === 'admin' ? '/admin' : role === 'seller' ? '/seller' : '/'); } catch(e){ setErr(e.message);} finally { setBusy(false); } }}>
         <label>Email<input value={email} onChange={e=>setEmail(e.target.value)} type="email" required/></label>
         <label>Password<input value={password} onChange={e=>setPassword(e.target.value)} type="password" required/></label>
         {err && <p className="error">{err}</p>}
-        <button className="btn" type="submit">Login</button>
+        <button className="btn" type="submit" disabled={busy}>{busy && <Spinner />} {busy ? 'Signing in…' : 'Login'}</button>
       </form>
       <p className="muted"><Link to="/forgot-password">Forgot password?</Link></p>
     </div>
@@ -210,35 +225,39 @@ function ForgotPassword() {
   const [password,setPassword]=useState('');
   const [msg,setMsg]=useState('');
   const [err,setErr]=useState('');
+  const [reqBusy,setReqBusy]=useState(false);
+  const [resetBusy,setResetBusy]=useState(false);
   const request = async (e)=>{
-    e.preventDefault(); setErr(''); setMsg('');
+    e.preventDefault(); setErr(''); setMsg(''); setReqBusy(true);
     try {
       const r = await api('/auth/forgot-password', { method:'POST', body: JSON.stringify({ email }) });
       setMsg(r.message || 'If the account exists, a reset token was created.');
       if (r.data?.reset_token) setToken(r.data.reset_token);
     } catch(e){ setErr(e.message); }
+    finally { setReqBusy(false); }
   };
   const reset = async (e)=>{
-    e.preventDefault(); setErr(''); setMsg('');
+    e.preventDefault(); setErr(''); setMsg(''); setResetBusy(true);
     try {
       await api('/auth/reset-password', { method:'POST', body: JSON.stringify({ token, new_password: password }) });
       setMsg('Password reset successful. You can now log in.');
       setTimeout(()=>nav('/login'), 1200);
     } catch(e){ setErr(e.message); }
+    finally { setResetBusy(false); }
   };
   return (
     <div className="container narrow">
       <h1>Reset password</h1>
       <form className="form" onSubmit={request}>
         <label>Email<input value={email} onChange={e=>setEmail(e.target.value)} type="email" required/></label>
-        <button className="btn secondary" type="submit">Request reset token</button>
+        <button className="btn secondary" type="submit" disabled={reqBusy}>{reqBusy && <Spinner />} {reqBusy ? 'Sending…' : 'Request reset token'}</button>
       </form>
       <form className="form" onSubmit={reset}>
         <label>Reset token<input value={token} onChange={e=>setToken(e.target.value)} placeholder="Paste token" required/></label>
         <label>New password<input value={password} onChange={e=>setPassword(e.target.value)} type="password" minLength={6} required/></label>
         {msg && <p className="muted">{msg}</p>}
         {err && <p className="error">{err}</p>}
-        <button className="btn" type="submit">Set new password</button>
+        <button className="btn" type="submit" disabled={resetBusy}>{resetBusy && <Spinner />} {resetBusy ? 'Updating…' : 'Set new password'}</button>
       </form>
       <p className="muted"><Link to="/login">Back to login</Link></p>
     </div>
@@ -253,12 +272,13 @@ function Register() {
   };
   const [form,setForm]=useState({first_name:'',last_name:'',email:'',password:'',confirm_password:'',role:'client',referral_code:initialRef()});
   const [err,setErr]=useState('');
+  const [busy,setBusy]=useState(false);
   const [termsAccepted,setTermsAccepted]=useState(false);
   const set=(k)=>(e)=>setForm({...form,[k]:e.target.value});
   return (
     <div className="container narrow">
       <h1>Register</h1>
-      <form className="form" onSubmit={async (e)=>{e.preventDefault(); setErr(''); try{ await register({...form, referral_code:(form.referral_code||'').trim() || undefined, terms_accepted:termsAccepted, privacy_acknowledged:termsAccepted, terms_version:'2026-12-19', privacy_version:'2026-12-19'}); nav('/'); } catch(e){ setErr(e.message);} }}>
+      <form className="form" onSubmit={async (e)=>{e.preventDefault(); setErr(''); setBusy(true); try{ await register({...form, referral_code:(form.referral_code||'').trim() || undefined, terms_accepted:termsAccepted, privacy_acknowledged:termsAccepted, terms_version:'2026-12-19', privacy_version:'2026-12-19'}); nav('/'); } catch(e){ setErr(e.message);} finally { setBusy(false); } }}>
         <div className="two"><label>First name<input value={form.first_name} onChange={set('first_name')} required/></label><label>Last name<input value={form.last_name} onChange={set('last_name')} required/></label></div>
         <label>Email<input value={form.email} onChange={set('email')} type="email" required/></label>
         <label>Role<select value={form.role} onChange={set('role')}><option value="client">Client</option><option value="seller">Seller</option></select></label>
@@ -270,7 +290,7 @@ function Register() {
         <label>Confirm password<input value={form.confirm_password} onChange={set('confirm_password')} type="password" required/></label>
         <div className="consent-check"><span>I agree to the <Link to="/legal/terms">Terms &amp; conditions</Link> and acknowledge the <Link to="/legal/privacy">Privacy policy</Link>.</span><input type="checkbox" aria-label="I agree to the terms and acknowledge the privacy policy" checked={termsAccepted} onChange={e=>setTermsAccepted(e.target.checked)} required /></div>
         {err && <p className="error">{err}</p>}
-        <button className="btn" type="submit" disabled={!termsAccepted}>Create account</button>
+        <button className="btn" type="submit" disabled={!termsAccepted || busy}>{busy && <Spinner />} {busy ? 'Creating account…' : 'Create account'}</button>
       </form>
     </div>
   );
@@ -279,23 +299,24 @@ function Register() {
 function Cart() {
   const { user } = useAuth();
   const [items,setItems]=useState([]); const [total,setTotal]=useState(0); const [msg,setMsg]=useState('');
+  const [loading,setLoading]=useState(true); const [checkingOut,setCheckingOut]=useState(false); const [removingId,setRemovingId]=useState(null);
   const [termsAccepted,setTermsAccepted]=useState(false);
-  const load = async ()=>{ try{ const r=await api('/cart/list'); setItems(r.data.cart_items||[]); setTotal(r.data.total_amount||0);} catch(e){ setMsg(e.message);} };
+  const load = async ()=>{ setLoading(true); try{ const r=await api('/cart/list'); setItems(r.data.cart_items||[]); setTotal(r.data.total_amount||0);} catch(e){ setMsg(e.message);} finally { setLoading(false); } };
   useEffect(()=>{ if(user) load(); },[user]);
-  const remove = async (product_id)=>{ await api('/cart/remove',{method:'POST', body: JSON.stringify({product_id})}); load(); };
-  const checkout = async ()=>{ try{ const r=await api('/orders/create',{method:'POST', body: JSON.stringify({items: items.map(i=>({product_id:i.product_id, quantity:i.quantity})), terms_accepted: termsAccepted, terms_version:'2026-12-19'})}); setMsg(`Order placed: ${r.data.order.order_number}`); load(); } catch(e){ setMsg(e.message);} };
+  const remove = async (product_id)=>{ setRemovingId(product_id); try { await api('/cart/remove',{method:'POST', body: JSON.stringify({product_id})}); await load(); } catch(e){ setMsg(e.message); } finally { setRemovingId(null); } };
+  const checkout = async ()=>{ setCheckingOut(true); try{ const r=await api('/orders/create',{method:'POST', body: JSON.stringify({items: items.map(i=>({product_id:i.product_id, quantity:i.quantity})), terms_accepted: termsAccepted, terms_version:'2026-12-19'})}); setMsg(`Order placed: ${r.data.order.order_number}`); await load(); } catch(e){ setMsg(e.message);} finally { setCheckingOut(false); } };
   if (!user) return <div className="container"><p>Please <Link to="/login">login</Link> to view your cart.</p></div>;
   return (
     <div className="container">
       <h1>Cart</h1>
       {msg && <p className="msg">{msg}</p>}
-      {!items.length ? <p>Your cart is empty.</p> : (
+      {loading ? <LoadingState compact text="Loading your cart…" /> : !items.length ? <p>Your cart is empty.</p> : (
         <>
           <table className="table"><thead><tr><th>Product</th><th>Price</th><th>Qty</th><th>Subtotal</th><th></th></tr></thead>
-            <tbody>{items.map(it=> (<tr key={it.id}><td>{it.name}</td><td>{Number(it.price).toLocaleString()}</td><td>{it.quantity}</td><td>{(Number(it.price)*it.quantity).toLocaleString()}</td><td><button className="btn secondary" aria-label={`Remove ${it.name} from cart`} onClick={()=>remove(it.product_id)}>Remove</button></td></tr>))}</tbody>
+            <tbody>{items.map(it=> (<tr key={it.id}><td>{it.name}</td><td>{Number(it.price).toLocaleString()}</td><td>{it.quantity}</td><td>{(Number(it.price)*it.quantity).toLocaleString()}</td><td><button className="btn secondary" aria-label={`Remove ${it.name} from cart`} onClick={()=>remove(it.product_id)} disabled={removingId === it.product_id}>{removingId === it.product_id ? <Spinner /> : null} {removingId === it.product_id ? 'Removing…' : 'Remove'}</button></td></tr>))}</tbody>
           </table>
           <div className="consent-check checkout-consent"><span>I agree to the <Link to="/legal/terms">Terms &amp; conditions</Link> and have read the <Link to="/legal/refunds">Refund policy</Link> and <Link to="/legal/privacy">Privacy policy</Link>.</span><input type="checkbox" aria-label="I agree to the terms and have read the refund and privacy policies" checked={termsAccepted} onChange={e=>setTermsAccepted(e.target.checked)} /></div>
-          <div className="row end"><strong>Total: {Number(total).toLocaleString()} RWF</strong><button className="btn" onClick={checkout} disabled={!termsAccepted}>Place order</button></div>
+          <div className="row end"><strong>Total: {Number(total).toLocaleString()} RWF</strong><button className="btn" onClick={checkout} disabled={!termsAccepted || checkingOut}>{checkingOut && <Spinner />} {checkingOut ? 'Placing order…' : 'Place order'}</button></div>
         </>
       )}
     </div>
@@ -303,19 +324,20 @@ function Cart() {
 }
 
 function Orders() {
-  const { user } = useAuth(); const [orders,setOrders]=useState([]); const [msg,setMsg]=useState('');
-  useEffect(()=>{ if(user) (async()=>{ try{ const r=await api('/orders/my'); setOrders(r.data.orders||[]);} catch(e){ setMsg(e.message);} })(); },[user]);
+  const { user } = useAuth(); const [orders,setOrders]=useState([]); const [msg,setMsg]=useState(''); const [loading,setLoading]=useState(true);
+  useEffect(()=>{ if(user) (async()=>{ setLoading(true); try{ const r=await api('/orders/my'); setOrders(r.data.orders||[]);} catch(e){ setMsg(e.message);} finally { setLoading(false); } })(); },[user]);
   if (!user) return <div className="container"><p>Please login.</p></div>;
   return <div className="container"><h1>My Orders</h1>{msg && <p className="error">{msg}</p>}
+    {loading ? <SkeletonTable rows={4} cols={4} /> :
     <table className="table"><thead><tr><th>Order #</th><th>Total</th><th>Status</th><th>Date</th></tr></thead>
-      <tbody>{orders.map(o=>(<tr key={o.id}><td>{o.order_number}</td><td>{Number(o.total_amount).toLocaleString()} RWF</td><td>{o.status}</td><td>{new Date(o.created_at).toLocaleString()}</td></tr>))}</tbody>
-    </table>
+      <tbody>{orders.map(o=>(<tr key={o.id}><td>{o.order_number}</td><td>{Number(o.total_amount).toLocaleString()} RWF</td><td>{o.status}</td><td>{new Date(o.created_at).toLocaleString()}</td></tr>))}{!orders.length && <tr><td colSpan="4" className="muted">No orders yet.</td></tr>}</tbody>
+    </table>}
   </div>;
 }
 
 function SellerDash() {
-  const { user } = useAuth(); const [data,setData]=useState(null); const [msg,setMsg]=useState('');
-  useEffect(()=>{ if(user) (async()=>{ try{ const r=await api('/seller/dashboard'); setData(r.data);} catch(e){ setMsg(e.message);} })(); },[user]);
+  const { user } = useAuth(); const [data,setData]=useState(null); const [msg,setMsg]=useState(''); const [loading,setLoading]=useState(true);
+  useEffect(()=>{ if(user) (async()=>{ try{ const r=await api('/seller/dashboard'); setData(r.data);} catch(e){ setMsg(e.message);} finally { setLoading(false); } })(); },[user]);
   const counts = data?.counts || {};
   const stats = [
     { icon: '▤', label: 'Active listings', value: counts.products, to: '/seller/products' },
@@ -331,6 +353,7 @@ function SellerDash() {
   return (
     <div className="seller-dash">
       {msg && <p className="seller-flash bad">{msg}</p>}
+      {loading && <LoadingState compact text="Loading studio overview…" tone="seller" />}
       <div className="seller-stats">
         {stats.map((s) => <Link key={s.label} className="seller-stat" to={s.to}>
           <span className="seller-stat-icon" aria-hidden="true">{s.icon}</span>
@@ -374,6 +397,8 @@ export default function App() {
   const isAdmin = location.pathname === '/admin' || location.pathname.startsWith('/admin/');
   const isSeller = location.pathname === '/seller' || location.pathname.startsWith('/seller/');
   const isConsole = isAdmin || isSeller;
+
+  if (authLoading) return <BootScreen />;
 
   // Console users land in their own workspace instead of the customer storefront.
   // "View marketplace" links use /?browse=1, which flags the tab so they can

@@ -548,3 +548,95 @@ button:focus:not(:focus-visible),a:focus:not(:focus-visible){outline:none}
 .app-store-btn.is-soon:hover{transform:none;background:rgba(255,255,255,.06);box-shadow:none}
 @media(max-width:760px){.footer-app-download{padding:18px}.footer-app-actions{width:100%}.app-store-btn{flex:1 1 100%;justify-content:center}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+/* ==================================================================
+   LOADING ANIMATIONS — shared spinners, skeletons and boot screen
+   ================================================================== */
+@keyframes bsdoSpin{to{transform:rotate(360deg)}}
+@keyframes bsdoShimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
+@keyframes bsdoProgress{0%{transform:translateX(-100%)}100%{transform:translateX(400%)}}
+@keyframes bsdoFadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+
+.bsdo-spinner{
+  --spinner-size:18px;
+  --spinner-track:rgba(47,107,69,.18);
+  --spinner-head:#2f6b45;
+  display:inline-block;width:var(--spinner-size);height:var(--spinner-size);
+  flex:0 0 auto;vertical-align:middle;border-radius:50%;
+  border:2.5px solid var(--spinner-track);border-top-color:var(--spinner-head);
+  animation:bsdoSpin .72s linear infinite;
+}
+.btn .bsdo-spinner,.bsdo-boot .bsdo-spinner,.bsdo-loading.tone-dark .bsdo-spinner{
+  --spinner-track:rgba(255,255,255,.32);--spinner-head:currentColor;
+}
+.btn.secondary .bsdo-spinner{--spinner-track:rgba(47,107,69,.18);--spinner-head:#2f6b45}
+.seller-content .btn.secondary .bsdo-spinner{--spinner-track:rgba(107,63,145,.18);--spinner-head:#5d3b7a}
+.admin-refresh{display:inline-flex;align-items:center;justify-content:center;color:#487343}
+.btn .bsdo-spinner{--spinner-size:15px}
+.bsdo-inline-loading{display:inline-flex;align-items:center;gap:7px;color:var(--muted);font-size:12px;font-weight:600}
+.bsdo-inline-loading .bsdo-spinner{--spinner-size:13px}
+
+.bsdo-loading{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:11px;
+  min-height:180px;padding:40px 20px;color:var(--muted);font-size:14px;font-weight:600;
+  text-align:center;animation:bsdoFadeIn .25s ease both;
+}
+.bsdo-loading.compact{min-height:0;padding:22px 16px;font-size:12.5px}
+.bsdo-loading.compact .bsdo-spinner{--spinner-size:15px}
+.bsdo-loading.tone-admin{color:#6d7c72;background:#fff;border:1px solid var(--a-line);border-radius:16px}
+.bsdo-loading.tone-admin .bsdo-spinner{--spinner-head:#487343;--spinner-track:rgba(72,115,67,.18)}
+.bsdo-loading.tone-seller{color:#7a7188;background:#fff;border:1px solid var(--s-line);border-radius:16px}
+.bsdo-loading.tone-seller .bsdo-spinner{--spinner-head:#6b3f91;--spinner-track:rgba(107,63,145,.18)}
+
+.bsdo-skeleton{
+  display:block;border-radius:8px;
+  background:linear-gradient(90deg,#edf1e9 20%,#e1e8dc 50%,#edf1e9 80%);
+  background-size:220% 100%;animation:bsdoShimmer 1.45s ease-in-out infinite;
+}
+.tone-admin .bsdo-skeleton{background:linear-gradient(90deg,#eef2ea 20%,#e1e9de 50%,#eef2ea 80%);background-size:220% 100%}
+.tone-seller .bsdo-skeleton{background:linear-gradient(90deg,#f6f1f8 20%,#ebe2f0 50%,#f6f1f8 80%);background-size:220% 100%}
+.bsdo-skeleton-line{height:11px;margin-bottom:10px}
+.bsdo-skeleton-line:last-child{margin-bottom:0}
+.bsdo-skeleton-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:18px;animation:bsdoFadeIn .25s ease both}
+.bsdo-skeleton-card{padding:0;border:1px solid var(--line);border-radius:16px;background:#fff;overflow:hidden}
+.bsdo-skeleton-img{height:215px;border-radius:0}
+.bsdo-skeleton-body{padding:15px 16px 18px}
+.bsdo-skeleton-table{border:1px solid var(--line);border-radius:13px;background:#fff;overflow:hidden;animation:bsdoFadeIn .25s ease both}
+.tone-admin .bsdo-skeleton-table,.tone-seller .bsdo-skeleton-table{border-color:var(--a-line)}
+.bsdo-skeleton-row{display:flex;align-items:center;gap:20px;padding:15px 18px;border-bottom:1px solid var(--line)}
+.bsdo-skeleton-row:last-child{border-bottom:0}
+.bsdo-skeleton-row.head{background:#f7f9f4}
+.bsdo-skeleton-row .bsdo-skeleton-line{flex:0 0 auto;margin:0}
+.bsdo-skeleton-cards{display:grid;grid-template-columns:1fr 1fr;gap:15px;animation:bsdoFadeIn .25s ease both}
+.bsdo-skeleton-cards .bsdo-skeleton-card{padding:20px;display:flex;flex-direction:column;gap:10px}
+.bsdo-skeleton-detail-img{min-height:420px;border-radius:16px}
+.bsdo-skeleton-detail-copy{display:flex;flex-direction:column;gap:8px;padding:8px 0}
+
+.bsdo-boot{position:fixed;inset:0;z-index:200;display:grid;place-items:center;background:radial-gradient(100% 80% at 50% 0%,#1b3f2c,#0d1b13);overflow:hidden}
+.bsdo-boot-progress{position:absolute;top:0;left:0;width:25%;height:3px;border-radius:0 3px 3px 0;background:linear-gradient(90deg,transparent,#c6e97f,transparent);animation:bsdoProgress 1.25s ease-in-out infinite}
+.bsdo-boot-card{display:flex;flex-direction:column;align-items:center;gap:14px;padding:36px 46px;border:1px solid rgba(198,233,127,.18);border-radius:20px;background:rgba(13,27,19,.7);box-shadow:0 28px 70px rgba(0,0,0,.35);color:#fff}
+.bsdo-boot-logo{width:48px;height:56px;object-fit:contain;filter:drop-shadow(0 4px 12px rgba(0,0,0,.25))}
+.bsdo-boot-card>strong{font:800 22px Manrope,sans-serif;letter-spacing:-.6px}
+.bsdo-boot-card>strong span{color:var(--lime);margin-left:3px;font-weight:600}
+.bsdo-boot-card .muted{color:#a7bba9}
+
+@media(max-width:760px){
+  .bsdo-skeleton-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .bsdo-skeleton-img{height:170px}
+  .bsdo-skeleton-cards{grid-template-columns:1fr}
+  .bsdo-skeleton-detail-img{min-height:280px}
+  .bsdo-skeleton-row{gap:12px;padding:12px 13px}
+}
+@media(max-width:380px){.bsdo-skeleton-grid{grid-template-columns:1fr}.bsdo-skeleton-img{height:210px}}
+.home-carousel.is-loading{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:26px;padding:36px 44px}
+.home-carousel.is-loading .bsdo-skeleton{background:linear-gradient(90deg,rgba(255,255,255,.07) 20%,rgba(255,255,255,.16) 50%,rgba(255,255,255,.07) 80%);background-size:220% 100%;animation:bsdoShimmer 1.45s ease-in-out infinite}
+.carousel-skeleton-copy{display:flex;flex-direction:column;gap:14px}
+.carousel-skeleton-eyebrow{width:130px;height:10px;border-radius:20px}
+.carousel-skeleton-title{width:80%;height:34px;border-radius:9px}
+.carousel-skeleton-title.short{width:55%}
+.carousel-skeleton-text{width:92%;height:12px}
+.carousel-skeleton-text.short{width:65%}
+.carousel-skeleton-media{padding:8px}
+.carousel-skeleton-img{width:100%;height:280px;border-radius:16px}
+@media(max-width:760px){.home-carousel.is-loading{grid-template-columns:1fr;grid-template-rows:auto 230px;gap:16px;padding:26px 22px;min-height:440px}.carousel-skeleton-title{height:26px}.carousel-skeleton-img{height:100%}}
+.footer-social-skeleton{width:34px;height:34px;border-radius:50%;background:linear-gradient(90deg,rgba(255,255,255,.07) 20%,rgba(255,255,255,.16) 50%,rgba(255,255,255,.07) 80%);background-size:220% 100%;animation:bsdoShimmer 1.45s ease-in-out infinite}

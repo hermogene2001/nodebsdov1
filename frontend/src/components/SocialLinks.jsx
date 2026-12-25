@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../api/client';
+import { Skeleton } from './Loading';
 
 const ICONS = {
   facebook: 'M22 12a10 10 0 1 0-11.56 9.88v-6.99H7.9V12h2.54V9.8c0-2.5 1.49-3.89 3.77-3.89 1.09 0 2.24.2 2.24.2v2.46h-1.26c-1.24 0-1.63.77-1.63 1.56V12h2.78l-.44 2.89h-2.34v6.99A10 10 0 0 0 22 12Z',
@@ -22,15 +23,25 @@ function iconKey(link) {
 
 export default function FooterSocialLinks() {
   const [links, setLinks] = useState([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let active = true;
     api('/social-links')
       .then((res) => { if (active) setLinks(res.data?.links || []); })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, []);
 
+  if (loading) return (
+    <div className="footer-socials" role="status" aria-label="Loading social links">
+      <span className="footer-label">FOLLOW US</span>
+      <div className="footer-social-links">
+        {[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} className="footer-social-skeleton" />)}
+      </div>
+    </div>
+  );
   if (!links.length) return null;
 
   return (

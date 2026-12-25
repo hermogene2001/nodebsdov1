@@ -3,6 +3,9 @@ import { Link, useNavigate } from 'react-router-dom';
 import { api, assetUrl } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import AdminIcon from '../components/AdminIcon';
+import { LoadingState, Spinner, SkeletonCards, SkeletonTable } from '../components/Loading';
+
+const SKELETON_COLS = { users: 6, products: 7, orders: 6, categories: 5, withdrawals: 7, channels: 6, slips: 7, carousel: 7, social: 6, support: 6, settings: 3 };
 
 const slipUrl = (p) => !p ? '#' : assetUrl(p);
 
@@ -81,6 +84,9 @@ export default function AdminPanel() {
   const [settings, setSettings] = useState([]);
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [busyKey, setBusyKey] = useState('');
   const [catForm, setCatForm] = useState({ name: '', description: '', status: 'active' });
   const [chForm, setChForm] = useState({ name: '', type: 'mobile_money', details: '', account_name: '', account_number: '', is_active: 1 });
   const [carForm, setCarForm] = useState({ title: '', description: '', image_path: '', link_url: '', sort_order: 0, is_active: 1 });
@@ -88,8 +94,8 @@ export default function AdminPanel() {
   const [supForm, setSupForm] = useState({ name: '', url: '', description: '', icon: '', is_active: 1, sort_order: 0 });
   const [setForm, setSetForm] = useState({ key: '', value: '', description: '' });
 
-  const load = async () => {
-    setErr('');
+  const load = async (silent = false) => {
+    if (silent) setRefreshing(true); else { setLoading(true); setErr(''); }
     try {
       if (tab === 'dashboard') setCounts((await api('/admin/dashboard')).data?.counts || null);
       if (tab === 'users') setUsers((await api('/admin/users')).data.users || []);
@@ -108,8 +114,19 @@ export default function AdminPanel() {
       if (tab === 'support') setSupport((await api('/admin/support-links')).data.links || []);
       if (tab === 'settings') setSettings((await api('/settings')).data.settings || []);
     } catch (e) { setErr(e.message); }
+    finally { setLoading(false); setRefreshing(false); }
   };
   useEffect(() => { if (user?.role === 'admin') load(); }, [user, tab]);
+
+  const run = async (key, fn) => {
+    setBusyKey(key); setMsg(''); setErr('');
+    try { await fn(); }
+    catch (e) { setErr(e.message); }
+    finally { setBusyKey(''); }
+  };
+  const busyBtn = (key, label, busyText) => (
+    busyKey === key ? <><Spinner /> {busyText || `${label}…`}</> : label
+  );
 
   const emptyUserForm = { first_name: '', last_name: '', email: '', phone: '', role: 'client', status: 'active', store_name: '', business_type: '', account_number: '', password: '' };
   const go = (key) => { setTab(key); setSidebarOpen(false); setMsg(''); setErr(''); setEditingUserId(null); setUserForm(emptyUserForm); setEditingCarouselId(null); setCarForm({ title: '', description: '', image_path: '', link_url: '', sort_order: 0, is_active: 1 }); };
@@ -131,19 +148,31 @@ export default function AdminPanel() {
     setMsg(''); setErr('');
   };
   const cancelEditUser = () => { setEditingUserId(null); setUserForm(emptyUserForm); };
-  const saveUser = async (e) => {
+  const saveUser = (e) => {
     e.preventDefault();
     if (!editingUserId) return;
-    try {
+    run('save-user', async () => {
       const { password, ...rest } = userForm;
       await api(`/admin/users/${editingUserId}`, { method: 'PUT', body: JSON.stringify(password ? { ...rest, password } : rest) });
-      setMsg('User updated'); cancelEditUser(); load();
-    } catch (e) { setErr(e.message); }
+      setMsg('User updated'); cancelEditUser(); await load(true);
+    });
   };
-  const setUserStatus = async (id, status) => { try { await api(`/admin/users/${id}/status`, { method: 'PUT', body: JSON.stringify({ status }) }); setMsg('User status updated'); load(); } catch (e) { setErr(e.message); } };
-  const setOrderStatus = async (id, status) => { await api(`/orders/${id}/status`, { method: 'PUT', body: JSON.stringify({ status }) }); load(); };
-  const saveCat = async (e) => { e.preventDefault(); try { await api('/categories', { method: 'POST', body: JSON.stringify(catForm) }); setCatForm({ name: '', description: '', status: 'active' }); setMsg('Category created'); load(); } catch (e) { setErr(e.message); } };
-  const delCat = async (id) => { if (!confirm('Delete category?')) return; await api(`/categories/${id}`, { method: 'DELETE' }); load(); };
+  const setUserStatus = (id, status) => run(`user-status-${id}`, async () => {
+    await api(`/admin/users/${id}/status`, { method: 'PUT', body: JSON.stringify({ status }) });
+    setMsg('User status updated'); await load(true);
+  });
+  const setOrderStatus = (id, status) => run(`order-status-${id}`, async () => {
+    await api(`/orders/${id}/status`, { method: 'PUT', body: JSON.stringify({ status }) });
+    setMsg('Order status updated'); await load(true);
+  });
+  const saveCat = (e) => {
+    e.preventDefault();
+    run('save-cat', async () => {
+      await api('/categories', { method: 'POST', body: JSON.stringify(catForm) });
+      setCatForm({ name: '', description: '', status: 'active' }); setMsg('Category created'); await load(true);
+    });
+  };
+  const delCat = (id) => { if (!confirm('Delete category?')) return; run(`del-cat-${id}`, async () => { await api(`/categories/${id}`, { method: 'DELETE' }); setMsg('Category deleted'); await load(true); }); };
 
   const startEditProduct = (p) => {
     setEditingProductId(p.id);
@@ -162,21 +191,24 @@ export default function AdminPanel() {
     setMsg(''); setErr('');
   };
   const cancelEditProduct = () => { setEditingProductId(null); setProductForm({ name: '', description: '', image_url: '', price: '', stock: '', status: 'active', category_id: '', city: '', country: '', is_rental: 0 }); };
-  const saveProduct = async (e) => {
+  const saveProduct = (e) => {
     e.preventDefault();
     if (!editingProductId) return;
-    try {
+    run('save-product', async () => {
       await api(`/admin/products/${editingProductId}`, { method: 'PUT', body: JSON.stringify({ ...productForm, price: Number(productForm.price), stock: Number(productForm.stock || 0), category_id: productForm.category_id ? Number(productForm.category_id) : null }) });
-      setMsg('Product updated'); cancelEditProduct(); load();
-    } catch (e) { setErr(e.message); }
+      setMsg('Product updated'); cancelEditProduct(); await load(true);
+    });
   };
-  const setProductStatus = async (id, status) => { try { await api(`/admin/products/${id}/status`, { method: 'PUT', body: JSON.stringify({ status }) }); setMsg('Product status updated'); load(); } catch (e) { setErr(e.message); } };
-  const delProduct = async (id) => { if (!confirm('Delete this product? This cannot be undone.')) return; try { await api(`/admin/products/${id}`, { method: 'DELETE' }); if (editingProductId === id) cancelEditProduct(); setMsg('Product deleted'); load(); } catch (e) { setErr(e.message); } };
+  const setProductStatus = (id, status) => run(`product-status-${id}`, async () => {
+    await api(`/admin/products/${id}/status`, { method: 'PUT', body: JSON.stringify({ status }) });
+    setMsg('Product status updated'); await load(true);
+  });
+  const delProduct = (id) => { if (!confirm('Delete this product? This cannot be undone.')) return; run(`del-product-${id}`, async () => { await api(`/admin/products/${id}`, { method: 'DELETE' }); if (editingProductId === id) cancelEditProduct(); setMsg('Product deleted'); await load(true); }); };
 
-  const updateWithdrawal = async (id, status) => { await api('/admin/withdrawals/update', { method: 'POST', body: JSON.stringify({ id, status }) }); load(); };
-  const saveChannel = async (e) => { e.preventDefault(); await api('/admin/payment-channels', { method: 'POST', body: JSON.stringify(chForm) }); setChForm({ name: '', type: 'mobile_money', details: '', account_name: '', account_number: '', is_active: 1 }); load(); };
-  const delChannel = async (id) => { if (!confirm('Delete channel?')) return; await api(`/admin/payment-channels/${id}`, { method: 'DELETE' }); load(); };
-  const setSlipStatus = async (id, status) => { await api(`/admin/payment-slips/${id}/status`, { method: 'PUT', body: JSON.stringify({ status }) }); load(); };
+  const updateWithdrawal = (id, status) => run(`withdrawal-${id}`, async () => { await api('/admin/withdrawals/update', { method: 'POST', body: JSON.stringify({ id, status }) }); setMsg('Withdrawal updated'); await load(true); });
+  const saveChannel = (e) => { e.preventDefault(); run('save-channel', async () => { await api('/admin/payment-channels', { method: 'POST', body: JSON.stringify(chForm) }); setChForm({ name: '', type: 'mobile_money', details: '', account_name: '', account_number: '', is_active: 1 }); setMsg('Channel created'); await load(true); }); };
+  const delChannel = (id) => { if (!confirm('Delete channel?')) return; run(`del-channel-${id}`, async () => { await api(`/admin/payment-channels/${id}`, { method: 'DELETE' }); setMsg('Channel deleted'); await load(true); }); };
+  const setSlipStatus = (id, status) => run(`slip-${id}`, async () => { await api(`/admin/payment-slips/${id}/status`, { method: 'PUT', body: JSON.stringify({ status }) }); setMsg('Payment slip updated'); await load(true); });
 
   const emptyCarForm = { title: '', description: '', image_path: '', link_url: '', sort_order: 0, is_active: 1 };
   const startEditCarousel = (c) => {
@@ -185,9 +217,9 @@ export default function AdminPanel() {
     setMsg(''); setErr('');
   };
   const cancelEditCarousel = () => { setEditingCarouselId(null); setCarForm(emptyCarForm); };
-  const saveCarousel = async (e) => {
+  const saveCarousel = (e) => {
     e.preventDefault();
-    try {
+    run('save-carousel', async () => {
       const payload = { ...carForm, sort_order: Number(carForm.sort_order || 0), is_active: carForm.is_active ? 1 : 0 };
       if (editingCarouselId) {
         await api(`/admin/carousel/${editingCarouselId}`, { method: 'PUT', body: JSON.stringify(payload) });
@@ -198,15 +230,15 @@ export default function AdminPanel() {
         setCarForm(emptyCarForm);
         setMsg('Carousel item created');
       }
-      load();
-    } catch (e) { setErr(e.message); }
+      await load(true);
+    });
   };
-  const delCarousel = async (id) => { if (!confirm('Delete carousel item?')) return; try { await api(`/admin/carousel/${id}`, { method: 'DELETE' }); if (editingCarouselId === id) cancelEditCarousel(); setMsg('Carousel item deleted'); load(); } catch (e) { setErr(e.message); } };
-  const saveSocial = async (e) => { e.preventDefault(); try { await api('/admin/social-links', { method: 'POST', body: JSON.stringify(socForm) }); setSocForm({ name: '', url: '', icon: '', is_active: 1, sort_order: 0 }); setMsg('Social link created'); load(); } catch (e) { setErr(e.message); } };
-  const delSocial = async (id) => { if (!confirm('Delete social link?')) return; await api(`/admin/social-links/${id}`, { method: 'DELETE' }); load(); };
-  const saveSupport = async (e) => { e.preventDefault(); try { await api('/admin/support-links', { method: 'POST', body: JSON.stringify(supForm) }); setSupForm({ name: '', url: '', description: '', icon: '', is_active: 1, sort_order: 0 }); setMsg('Support link created'); load(); } catch (e) { setErr(e.message); } };
-  const delSupport = async (id) => { if (!confirm('Delete support link?')) return; await api(`/admin/support-links/${id}`, { method: 'DELETE' }); load(); };
-  const saveSetting = async (e) => { e.preventDefault(); try { await api(`/admin/settings/${encodeURIComponent(setForm.key)}`, { method: 'PUT', body: JSON.stringify({ value: setForm.value, description: setForm.description }) }); setSetForm({ key: '', value: '', description: '' }); setMsg('Setting saved'); load(); } catch (e) { setErr(e.message); } };
+  const delCarousel = (id) => { if (!confirm('Delete carousel item?')) return; run(`del-carousel-${id}`, async () => { await api(`/admin/carousel/${id}`, { method: 'DELETE' }); if (editingCarouselId === id) cancelEditCarousel(); setMsg('Carousel item deleted'); await load(true); }); };
+  const saveSocial = (e) => { e.preventDefault(); run('save-social', async () => { await api('/admin/social-links', { method: 'POST', body: JSON.stringify(socForm) }); setSocForm({ name: '', url: '', icon: '', is_active: 1, sort_order: 0 }); setMsg('Social link created'); await load(true); }); };
+  const delSocial = (id) => { if (!confirm('Delete social link?')) return; run(`del-social-${id}`, async () => { await api(`/admin/social-links/${id}`, { method: 'DELETE' }); setMsg('Social link deleted'); await load(true); }); };
+  const saveSupport = (e) => { e.preventDefault(); run('save-support', async () => { await api('/admin/support-links', { method: 'POST', body: JSON.stringify(supForm) }); setSupForm({ name: '', url: '', description: '', icon: '', is_active: 1, sort_order: 0 }); setMsg('Support link created'); await load(true); }); };
+  const delSupport = (id) => { if (!confirm('Delete support link?')) return; run(`del-support-${id}`, async () => { await api(`/admin/support-links/${id}`, { method: 'DELETE' }); setMsg('Support link deleted'); await load(true); }); };
+  const saveSetting = (e) => { e.preventDefault(); run('save-setting', async () => { await api(`/admin/settings/${encodeURIComponent(setForm.key)}`, { method: 'PUT', body: JSON.stringify({ value: setForm.value, description: setForm.description }) }); setSetForm({ key: '', value: '', description: '' }); setMsg('Setting saved'); await load(true); }); };
 
   if (!user) {
     return (
@@ -295,6 +327,7 @@ export default function AdminPanel() {
             <p>{meta.subtitle}</p>
           </div>
           <div className="admin-topbar-actions">
+            {(loading || refreshing || busyKey) && <span className="admin-refresh" role="status" aria-label="Working"><Spinner size={15} /></span>}
             <Link className="admin-top-link" to="/?browse=1"><AdminIcon name="external" /> Storefront</Link>
             <span className="admin-pill">admin</span>
           </div>
@@ -304,6 +337,12 @@ export default function AdminPanel() {
           {msg && <p className="admin-flash ok">{msg}</p>}
           {err && <p className="admin-flash bad">{err}</p>}
 
+          {loading ? (
+            <>
+              <LoadingState compact text={`Loading ${meta.title.toLowerCase()}…`} tone="admin" />
+              {tab === 'dashboard' ? <SkeletonCards count={4} tone="admin" /> : <SkeletonTable rows={5} cols={SKELETON_COLS[tab] || 5} tone="admin" />}
+            </>
+          ) : (<>
           {tab === 'dashboard' && (
             <>
               <div className="admin-stats">
@@ -364,7 +403,7 @@ export default function AdminPanel() {
                     <label>Store name<input value={userForm.store_name} onChange={e => setUserForm({ ...userForm, store_name: e.target.value })} /></label>
                     <label>Business type<input value={userForm.business_type} onChange={e => setUserForm({ ...userForm, business_type: e.target.value })} /></label>
                     <label>New password <span className="muted small">(leave blank to keep current)</span><input type="password" autoComplete="new-password" placeholder="At least 6 characters" value={userForm.password} onChange={e => setUserForm({ ...userForm, password: e.target.value })} /></label>
-                    <button className="btn" type="submit">Save user</button>
+                    <button className="btn" type="submit" disabled={!!busyKey}>{busyBtn('save-user', 'Save user', 'Saving…')}</button>
                   </form>
                 )}
               </section>
@@ -386,8 +425,8 @@ export default function AdminPanel() {
                       <td>{u.first_name} {u.last_name}<div className="muted small">{u.store_name || ''}</div></td>
                       <td>{u.email}<div className="muted small">{u.phone || ''}</div></td>
                       <td><span className="admin-tag">{u.role}</span></td>
-                      <td><select value={u.status} onChange={e => setUserStatus(u.id, e.target.value)}><option>active</option><option>inactive</option><option>pending</option></select></td>
-                      <td><button type="button" className="btn secondary" onClick={() => startEditUser(u)}>Edit</button></td>
+                      <td>{busyKey === `user-status-${u.id}` && <Spinner size={13} />}<select value={u.status} disabled={!!busyKey} onChange={e => setUserStatus(u.id, e.target.value)}><option>active</option><option>inactive</option><option>pending</option></select></td>
+                      <td><button type="button" className="btn secondary" disabled={!!busyKey} onClick={() => startEditUser(u)}>Edit</button></td>
                     </tr>))}</tbody>
                 </table>
               </section>
@@ -418,7 +457,7 @@ export default function AdminPanel() {
                       <label>Country<input value={productForm.country} onChange={e => setProductForm({ ...productForm, country: e.target.value })} /></label>
                     </div>
                     <label className="admin-check"><input type="checkbox" checked={!!Number(productForm.is_rental)} onChange={e => setProductForm({ ...productForm, is_rental: e.target.checked ? 1 : 0 })} /><span>Rental product</span></label>
-                    <button className="btn" type="submit">Save product</button>
+                    <button className="btn" type="submit" disabled={!!busyKey}>{busyBtn('save-product', 'Save product', 'Saving…')}</button>
                   </form>
                 )}
               </section>
@@ -455,10 +494,10 @@ export default function AdminPanel() {
                       <td>{p.store_name || ((p.seller_first_name || '') + ' ' + (p.seller_last_name || '')).trim() || '-'}<div className="muted small">{p.seller_email || ''}</div></td>
                       <td>{Number(p.price).toLocaleString()}</td>
                       <td>{p.stock}</td>
-                      <td><select value={p.status || 'active'} onChange={e => setProductStatus(p.id, e.target.value)}><option value="active">active</option><option value="inactive">inactive</option><option value="draft">draft</option><option value="sold">sold</option></select></td>
+                      <td>{busyKey === `product-status-${p.id}` && <Spinner size={13} />}<select value={p.status || 'active'} disabled={!!busyKey} onChange={e => setProductStatus(p.id, e.target.value)}><option value="active">active</option><option value="inactive">inactive</option><option value="draft">draft</option><option value="sold">sold</option></select></td>
                       <td style={{display:'flex', gap:6, flexWrap:'wrap'}}>
-                        <button type="button" className="btn secondary" onClick={() => startEditProduct(p)}>Edit</button>
-                        <button type="button" className="btn secondary" onClick={() => delProduct(p.id)}>Delete</button>
+                        <button type="button" className="btn secondary" disabled={!!busyKey} onClick={() => startEditProduct(p)}>Edit</button>
+                        <button type="button" className="btn secondary" disabled={!!busyKey} onClick={() => delProduct(p.id)}>{busyBtn(`del-product-${p.id}`, 'Delete', 'Deleting…')}</button>
                       </td>
                     </tr>
                   ))}</tbody>
@@ -473,7 +512,7 @@ export default function AdminPanel() {
               <table className="table admin-table">
                 <thead><tr><th>ID</th><th>Order #</th><th>Customer</th><th>Total</th><th>Status</th><th>Date</th></tr></thead>
                 <tbody>{orders.map(o => (<tr key={o.id}><td>{o.id}</td><td>{o.order_number}</td><td>{o.first_name} {o.last_name}<div className="muted small">{o.email}</div></td><td>{Number(o.total_amount).toLocaleString()}</td>
-                  <td><select value={o.status} onChange={e => setOrderStatus(o.id, e.target.value)}>{['pending', 'processing', 'shipped', 'delivered', 'cancelled', 'completed'].map(s => <option key={s}>{s}</option>)}</select></td>
+                  <td>{busyKey === `order-status-${o.id}` && <Spinner size={13} />}<select value={o.status} disabled={!!busyKey} onChange={e => setOrderStatus(o.id, e.target.value)}>{['pending', 'processing', 'shipped', 'delivered', 'cancelled', 'completed'].map(s => <option key={s}>{s}</option>)}</select></td>
                   <td>{new Date(o.created_at).toLocaleString()}</td></tr>))}</tbody>
               </table>
             </section>
@@ -487,13 +526,13 @@ export default function AdminPanel() {
                   <label>Name<input value={catForm.name} onChange={e => setCatForm({ ...catForm, name: e.target.value })} required /></label>
                   <label>Status<select value={catForm.status} onChange={e => setCatForm({ ...catForm, status: e.target.value })}><option>active</option><option>inactive</option></select></label>
                   <label>Description<input value={catForm.description} onChange={e => setCatForm({ ...catForm, description: e.target.value })} /></label>
-                  <button className="btn" type="submit">Create category</button>
+                  <button className="btn" type="submit" disabled={!!busyKey}>{busyBtn('save-cat', 'Create category', 'Creating…')}</button>
                 </form>
               </section>
               <section className="admin-panel">
                 <div className="admin-panel-head"><h2>Categories</h2><span>{cats.length} total</span></div>
                 <table className="table admin-table"><thead><tr><th>ID</th><th>Name</th><th>Status</th><th>Description</th><th></th></tr></thead>
-                  <tbody>{cats.map(c => (<tr key={c.id}><td>{c.id}</td><td>{c.name}</td><td>{c.status}</td><td>{c.description}</td><td><button className="btn secondary" onClick={() => delCat(c.id)}>Delete</button></td></tr>))}</tbody>
+                  <tbody>{cats.map(c => (<tr key={c.id}><td>{c.id}</td><td>{c.name}</td><td>{c.status}</td><td>{c.description}</td><td><button className="btn secondary" disabled={!!busyKey} onClick={() => delCat(c.id)}>{busyBtn(`del-cat-${c.id}`, 'Delete', 'Deleting…')}</button></td></tr>))}</tbody>
                 </table>
               </section>
             </div>
@@ -504,7 +543,7 @@ export default function AdminPanel() {
               <div className="admin-panel-head"><h2>Withdrawal requests</h2><span>{withdrawals.length} total</span></div>
               <table className="table admin-table"><thead><tr><th>ID</th><th>Seller</th><th>Amount</th><th>Method</th><th>Details</th><th>Status</th><th>Action</th></tr></thead>
                 <tbody>{withdrawals.map(w => (<tr key={w.id}><td>{w.id}</td><td>{w.first_name} {w.last_name}<div className="muted small">{w.email}</div></td><td>{Number(w.amount).toLocaleString()}</td><td>{w.payment_method}</td><td className="small">{w.payment_details}</td><td><span className="admin-tag">{w.status}</span></td>
-                  <td><select value={w.status} onChange={e => updateWithdrawal(w.id, e.target.value)}><option>pending</option><option>approved</option><option>rejected</option></select></td></tr>))}</tbody>
+                  <td>{busyKey === `withdrawal-${w.id}` && <Spinner size={13} />}<select value={w.status} disabled={!!busyKey} onChange={e => updateWithdrawal(w.id, e.target.value)}><option>pending</option><option>approved</option><option>rejected</option></select></td></tr>))}</tbody>
               </table>
             </section>
           )}
@@ -518,13 +557,13 @@ export default function AdminPanel() {
                     <label>Type<select value={chForm.type} onChange={e => setChForm({ ...chForm, type: e.target.value })}><option value="mobile_money">mobile_money</option><option value="bank">bank</option><option value="paypal">paypal</option><option value="other">other</option></select></label></div>
                   <div className="two"><label>Account name<input value={chForm.account_name} onChange={e => setChForm({ ...chForm, account_name: e.target.value })} /></label><label>Account number<input value={chForm.account_number} onChange={e => setChForm({ ...chForm, account_number: e.target.value })} /></label></div>
                   <label>Details<input value={chForm.details} onChange={e => setChForm({ ...chForm, details: e.target.value })} /></label>
-                  <button className="btn" type="submit">Create channel</button>
+                  <button className="btn" type="submit" disabled={!!busyKey}>{busyBtn('save-channel', 'Create channel', 'Creating…')}</button>
                 </form>
               </section>
               <section className="admin-panel">
                 <div className="admin-panel-head"><h2>Channels</h2><span>{channels.length} total</span></div>
                 <table className="table admin-table"><thead><tr><th>ID</th><th>Name</th><th>Type</th><th>Account</th><th>Active</th><th></th></tr></thead>
-                  <tbody>{channels.map(c => (<tr key={c.id}><td>{c.id}</td><td>{c.name}</td><td>{c.type}</td><td>{c.account_name} {c.account_number}</td><td>{String(!!c.is_active)}</td><td><button className="btn secondary" onClick={() => delChannel(c.id)}>Delete</button></td></tr>))}</tbody>
+                  <tbody>{channels.map(c => (<tr key={c.id}><td>{c.id}</td><td>{c.name}</td><td>{c.type}</td><td>{c.account_name} {c.account_number}</td><td>{String(!!c.is_active)}</td><td><button className="btn secondary" disabled={!!busyKey} onClick={() => delChannel(c.id)}>{busyBtn(`del-channel-${c.id}`, 'Delete', 'Deleting…')}</button></td></tr>))}</tbody>
                 </table>
               </section>
             </div>
@@ -536,7 +575,7 @@ export default function AdminPanel() {
               <table className="table admin-table"><thead><tr><th>ID</th><th>Product</th><th>Seller</th><th>Amount</th><th>Slip</th><th>Status</th><th>Action</th></tr></thead>
                 <tbody>{slips.map(s => (<tr key={s.id}><td>{s.id}</td><td>{s.product_name || s.product_id}</td><td>{s.first_name} {s.last_name}</td><td>{Number(s.amount).toLocaleString()}</td>
                   <td>{s.slip_path ? <a href={slipUrl(s.slip_path)} target="_blank" rel="noreferrer">View</a> : <span className="muted">-</span>}</td><td><span className="admin-tag">{s.status}</span></td>
-                  <td><select value={s.status} onChange={e => setSlipStatus(s.id, e.target.value)}><option>pending</option><option>verified</option><option>rejected</option></select></td></tr>))}</tbody>
+                  <td>{busyKey === `slip-${s.id}` && <Spinner size={13} />}<select value={s.status} disabled={!!busyKey} onChange={e => setSlipStatus(s.id, e.target.value)}><option>pending</option><option>verified</option><option>rejected</option></select></td></tr>))}</tbody>
               </table>
             </section>
           )}
@@ -551,13 +590,13 @@ export default function AdminPanel() {
                   <div className="two"><label>Link URL<input value={carForm.link_url} onChange={e => setCarForm({ ...carForm, link_url: e.target.value })} /></label><label>Sort order<input type="number" value={carForm.sort_order} onChange={e => setCarForm({ ...carForm, sort_order: e.target.value })} /></label></div>
                   <label>Description<input value={carForm.description} onChange={e => setCarForm({ ...carForm, description: e.target.value })} /></label>
                   <label className="admin-check"><input type="checkbox" checked={!!Number(carForm.is_active)} onChange={e => setCarForm({ ...carForm, is_active: e.target.checked ? 1 : 0 })} /><span>Active</span></label>
-                  <button className="btn" type="submit">{editingCarouselId ? 'Save changes' : 'Create carousel item'}</button>
+                  <button className="btn" type="submit" disabled={!!busyKey}>{busyBtn('save-carousel', editingCarouselId ? 'Save changes' : 'Create carousel item', editingCarouselId ? 'Saving…' : 'Creating…')}</button>
                 </form>
               </section>
               <section className="admin-panel">
                 <div className="admin-panel-head"><h2>Carousel items</h2><span>{carousel.length} total</span></div>
                 <table className="table admin-table"><thead><tr><th>ID</th><th>Title</th><th>Image</th><th>Link</th><th>Sort</th><th>Active</th><th></th></tr></thead>
-                  <tbody>{carousel.map(c => (<tr key={c.id} style={editingCarouselId === c.id ? { outline: '2px solid #2f6b4f' } : undefined}><td>{c.id}</td><td>{c.title}</td><td className="small">{c.image_path}</td><td className="small">{c.link_url}</td><td>{c.sort_order}</td><td>{String(!!c.is_active)}</td><td className="admin-row-actions"><button type="button" className="btn secondary" onClick={() => startEditCarousel(c)}>Edit</button><button type="button" className="btn secondary" onClick={() => delCarousel(c.id)}>Delete</button></td></tr>))}</tbody>
+                  <tbody>{carousel.map(c => (<tr key={c.id} style={editingCarouselId === c.id ? { outline: '2px solid #2f6b4f' } : undefined}><td>{c.id}</td><td>{c.title}</td><td className="small">{c.image_path}</td><td className="small">{c.link_url}</td><td>{c.sort_order}</td><td>{String(!!c.is_active)}</td><td className="admin-row-actions"><button type="button" className="btn secondary" disabled={!!busyKey} onClick={() => startEditCarousel(c)}>Edit</button><button type="button" className="btn secondary" disabled={!!busyKey} onClick={() => delCarousel(c.id)}>{busyBtn(`del-carousel-${c.id}`, 'Delete', 'Deleting…')}</button></td></tr>))}</tbody>
                 </table>
               </section>
             </div>
@@ -572,13 +611,13 @@ export default function AdminPanel() {
                   <label>URL<input value={socForm.url} onChange={e => setSocForm({ ...socForm, url: e.target.value })} required /></label>
                   <div className="two"><label>Icon<input value={socForm.icon} onChange={e => setSocForm({ ...socForm, icon: e.target.value })} /></label><label>Sort order<input type="number" value={socForm.sort_order} onChange={e => setSocForm({ ...socForm, sort_order: e.target.value })} /></label></div>
                   <label className="admin-check"><input type="checkbox" checked={!!Number(socForm.is_active)} onChange={e => setSocForm({ ...socForm, is_active: e.target.checked ? 1 : 0 })} /><span>Active</span></label>
-                  <button className="btn" type="submit">Create social link</button>
+                  <button className="btn" type="submit" disabled={!!busyKey}>{busyBtn('save-social', 'Create social link', 'Creating…')}</button>
                 </form>
               </section>
               <section className="admin-panel">
                 <div className="admin-panel-head"><h2>Social links</h2><span>{social.length} total</span></div>
                 <table className="table admin-table"><thead><tr><th>ID</th><th>Name</th><th>URL</th><th>Sort</th><th>Active</th><th></th></tr></thead>
-                  <tbody>{social.map(s => (<tr key={s.id}><td>{s.id}</td><td>{s.name}</td><td className="small">{s.url}</td><td>{s.sort_order}</td><td>{String(!!s.is_active)}</td><td><button className="btn secondary" onClick={() => delSocial(s.id)}>Delete</button></td></tr>))}</tbody>
+                  <tbody>{social.map(s => (<tr key={s.id}><td>{s.id}</td><td>{s.name}</td><td className="small">{s.url}</td><td>{s.sort_order}</td><td>{String(!!s.is_active)}</td><td><button className="btn secondary" disabled={!!busyKey} onClick={() => delSocial(s.id)}>{busyBtn(`del-social-${s.id}`, 'Delete', 'Deleting…')}</button></td></tr>))}</tbody>
                 </table>
               </section>
             </div>
@@ -594,13 +633,13 @@ export default function AdminPanel() {
                   <label>Description<input value={supForm.description} onChange={e => setSupForm({ ...supForm, description: e.target.value })} /></label>
                   <div className="two"><label>Icon<input value={supForm.icon} onChange={e => setSupForm({ ...supForm, icon: e.target.value })} /></label><label>Sort order<input type="number" value={supForm.sort_order} onChange={e => setSupForm({ ...supForm, sort_order: e.target.value })} /></label></div>
                   <label className="admin-check"><input type="checkbox" checked={!!Number(supForm.is_active)} onChange={e => setSupForm({ ...supForm, is_active: e.target.checked ? 1 : 0 })} /><span>Active</span></label>
-                  <button className="btn" type="submit">Create support link</button>
+                  <button className="btn" type="submit" disabled={!!busyKey}>{busyBtn('save-support', 'Create support link', 'Creating…')}</button>
                 </form>
               </section>
               <section className="admin-panel">
                 <div className="admin-panel-head"><h2>Support links</h2><span>{support.length} total</span></div>
                 <table className="table admin-table"><thead><tr><th>ID</th><th>Name</th><th>URL</th><th>Sort</th><th>Active</th><th></th></tr></thead>
-                  <tbody>{support.map(s => (<tr key={s.id}><td>{s.id}</td><td>{s.name}</td><td className="small">{s.url}</td><td>{s.sort_order}</td><td>{String(!!s.is_active)}</td><td><button className="btn secondary" onClick={() => delSupport(s.id)}>Delete</button></td></tr>))}</tbody>
+                  <tbody>{support.map(s => (<tr key={s.id}><td>{s.id}</td><td>{s.name}</td><td className="small">{s.url}</td><td>{s.sort_order}</td><td>{String(!!s.is_active)}</td><td><button className="btn secondary" disabled={!!busyKey} onClick={() => delSupport(s.id)}>{busyBtn(`del-support-${s.id}`, 'Delete', 'Deleting…')}</button></td></tr>))}</tbody>
                 </table>
               </section>
             </div>
@@ -614,7 +653,7 @@ export default function AdminPanel() {
                   <label>Key<input value={setForm.key} onChange={e => setSetForm({ ...setForm, key: e.target.value })} required /></label>
                   <label>Value<input value={setForm.value} onChange={e => setSetForm({ ...setForm, value: e.target.value })} /></label>
                   <label>Description<input value={setForm.description} onChange={e => setSetForm({ ...setForm, description: e.target.value })} /></label>
-                  <button className="btn" type="submit">Save setting</button>
+                  <button className="btn" type="submit" disabled={!!busyKey}>{busyBtn('save-setting', 'Save setting', 'Saving…')}</button>
                 </form>
               </section>
               <section className="admin-panel">
@@ -625,6 +664,7 @@ export default function AdminPanel() {
               </section>
             </div>
           )}
+          </>)}
         </div>
       </div>
     </div>

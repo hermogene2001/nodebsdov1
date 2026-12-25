@@ -60,6 +60,9 @@ export default function AdminPanel() {
   const [counts, setCounts] = useState(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [users, setUsers] = useState([]);
+  const [userQuery, setUserQuery] = useState('');
+  const [editingUserId, setEditingUserId] = useState(null);
+  const [userForm, setUserForm] = useState({ first_name: '', last_name: '', email: '', phone: '', role: 'client', status: 'active', store_name: '', business_type: '', account_number: '', password: '' });
   const [products, setProducts] = useState([]);
   const [orders, setOrders] = useState([]);
   const [cats, setCats] = useState([]);
@@ -107,9 +110,36 @@ export default function AdminPanel() {
   };
   useEffect(() => { if (user?.role === 'admin') load(); }, [user, tab]);
 
-  const go = (key) => { setTab(key); setSidebarOpen(false); setMsg(''); setErr(''); setEditingCarouselId(null); setCarForm({ title: '', description: '', image_path: '', link_url: '', sort_order: 0, is_active: 1 }); };
+  const emptyUserForm = { first_name: '', last_name: '', email: '', phone: '', role: 'client', status: 'active', store_name: '', business_type: '', account_number: '', password: '' };
+  const go = (key) => { setTab(key); setSidebarOpen(false); setMsg(''); setErr(''); setEditingUserId(null); setUserForm(emptyUserForm); setEditingCarouselId(null); setCarForm({ title: '', description: '', image_path: '', link_url: '', sort_order: 0, is_active: 1 }); };
 
-  const setUserStatus = async (id, status) => { await api(`/admin/users/${id}/status`, { method: 'PUT', body: JSON.stringify({ status }) }); load(); };
+  const startEditUser = (u) => {
+    setEditingUserId(u.id);
+    setUserForm({
+      first_name: u.first_name || '',
+      last_name: u.last_name || '',
+      email: u.email || '',
+      phone: u.phone || '',
+      role: u.role || 'client',
+      status: u.status || 'active',
+      store_name: u.store_name || '',
+      business_type: u.business_type || '',
+      account_number: u.account_number || '',
+      password: '',
+    });
+    setMsg(''); setErr('');
+  };
+  const cancelEditUser = () => { setEditingUserId(null); setUserForm(emptyUserForm); };
+  const saveUser = async (e) => {
+    e.preventDefault();
+    if (!editingUserId) return;
+    try {
+      const { password, ...rest } = userForm;
+      await api(`/admin/users/${editingUserId}`, { method: 'PUT', body: JSON.stringify(password ? { ...rest, password } : rest) });
+      setMsg('User updated'); cancelEditUser(); load();
+    } catch (e) { setErr(e.message); }
+  };
+  const setUserStatus = async (id, status) => { try { await api(`/admin/users/${id}/status`, { method: 'PUT', body: JSON.stringify({ status }) }); setMsg('User status updated'); load(); } catch (e) { setErr(e.message); } };
   const setOrderStatus = async (id, status) => { await api(`/orders/${id}/status`, { method: 'PUT', body: JSON.stringify({ status }) }); load(); };
   const saveCat = async (e) => { e.preventDefault(); try { await api('/categories', { method: 'POST', body: JSON.stringify(catForm) }); setCatForm({ name: '', description: '', status: 'active' }); setMsg('Category created'); load(); } catch (e) { setErr(e.message); } };
   const delCat = async (id) => { if (!confirm('Delete category?')) return; await api(`/categories/${id}`, { method: 'DELETE' }); load(); };
@@ -310,14 +340,57 @@ export default function AdminPanel() {
           )}
 
           {tab === 'users' && (
-            <section className="admin-panel">
-              <div className="admin-panel-head"><h2>All users</h2><span>{users.length} total</span></div>
-              <table className="table admin-table">
-                <thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Action</th></tr></thead>
-                <tbody>{users.map(u => (<tr key={u.id}><td>{u.id}</td><td>{u.first_name} {u.last_name}</td><td>{u.email}</td><td><span className="admin-tag">{u.role}</span></td><td>{u.status}</td>
-                  <td><select value={u.status} onChange={e => setUserStatus(u.id, e.target.value)}><option>active</option><option>inactive</option><option>pending</option></select></td></tr>))}</tbody>
-              </table>
-            </section>
+            <div className="admin-split">
+              <section className="admin-panel">
+                <div className="admin-panel-head"><h2>{editingUserId ? 'Edit user' : 'Select a user'}</h2>{editingUserId && <button type="button" className="btn secondary" onClick={cancelEditUser}>Cancel</button>}</div>
+                {!editingUserId ? (
+                  <p className="muted">Choose a user from the list to edit their profile, role, status, or reset their password, or change status directly in the table.</p>
+                ) : (
+                  <form className="form admin-form" onSubmit={saveUser}>
+                    <div className="two">
+                      <label>First name<input value={userForm.first_name} onChange={e => setUserForm({ ...userForm, first_name: e.target.value })} required /></label>
+                      <label>Last name<input value={userForm.last_name} onChange={e => setUserForm({ ...userForm, last_name: e.target.value })} required /></label>
+                    </div>
+                    <label>Email<input type="email" value={userForm.email} onChange={e => setUserForm({ ...userForm, email: e.target.value })} required /></label>
+                    <div className="two">
+                      <label>Phone<input value={userForm.phone} onChange={e => setUserForm({ ...userForm, phone: e.target.value })} /></label>
+                      <label>Account number<input value={userForm.account_number} onChange={e => setUserForm({ ...userForm, account_number: e.target.value })} /></label>
+                    </div>
+                    <div className="two">
+                      <label>Role<select value={userForm.role} onChange={e => setUserForm({ ...userForm, role: e.target.value })}><option value="client">client</option><option value="seller">seller</option><option value="admin">admin</option></select></label>
+                      <label>Status<select value={userForm.status} onChange={e => setUserForm({ ...userForm, status: e.target.value })}><option value="active">active</option><option value="inactive">inactive</option><option value="pending">pending</option></select></label>
+                    </div>
+                    <label>Store name<input value={userForm.store_name} onChange={e => setUserForm({ ...userForm, store_name: e.target.value })} /></label>
+                    <label>Business type<input value={userForm.business_type} onChange={e => setUserForm({ ...userForm, business_type: e.target.value })} /></label>
+                    <label>New password <span className="muted small">(leave blank to keep current)</span><input type="password" autoComplete="new-password" placeholder="At least 6 characters" value={userForm.password} onChange={e => setUserForm({ ...userForm, password: e.target.value })} /></label>
+                    <button className="btn" type="submit">Save user</button>
+                  </form>
+                )}
+              </section>
+
+              <section className="admin-panel">
+                <div className="admin-panel-head"><h2>All users</h2><span>{users.length} total</span></div>
+                <div className="form admin-form" style={{marginBottom:12}}>
+                  <label>Search<input placeholder="Name, email, phone, role..." value={userQuery} onChange={e => setUserQuery(e.target.value)} /></label>
+                </div>
+                <table className="table admin-table">
+                  <thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Action</th></tr></thead>
+                  <tbody>{users
+                    .filter(u => {
+                      const q = userQuery.trim().toLowerCase();
+                      return !q || [u.first_name, u.last_name, `${u.first_name || ''} ${u.last_name || ''}`, u.email, u.phone, u.role, u.status].some(v => String(v || '').toLowerCase().includes(q));
+                    })
+                    .map(u => (<tr key={u.id} style={editingUserId === u.id ? { outline: '2px solid #2f6b4f' } : undefined}>
+                      <td>{u.id}</td>
+                      <td>{u.first_name} {u.last_name}<div className="muted small">{u.store_name || ''}</div></td>
+                      <td>{u.email}<div className="muted small">{u.phone || ''}</div></td>
+                      <td><span className="admin-tag">{u.role}</span></td>
+                      <td><select value={u.status} onChange={e => setUserStatus(u.id, e.target.value)}><option>active</option><option>inactive</option><option>pending</option></select></td>
+                      <td><button type="button" className="btn secondary" onClick={() => startEditUser(u)}>Edit</button></td>
+                    </tr>))}</tbody>
+                </table>
+              </section>
+            </div>
           )}
 
           {tab === 'products' && (

@@ -1,4 +1,5 @@
-﻿import { Body, Controller, Delete, Get, Param, Put, UseGuards } from '@nestjs/common';
+﻿import { BadRequestException, Body, ConflictException, Controller, Delete, Get, NotFoundException, Param, Put, Req, UseGuards } from '@nestjs/common';
+import * as bcrypt from 'bcryptjs';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { Roles } from '../auth/decorators';
 import { RolesGuard } from '../auth/roles.guard';
@@ -21,15 +22,64 @@ export class AdminController {
 
   @Get('users')
   async users() {
-    const rows = await this.db.query('SELECT id, first_name, last_name, email, phone, role, status, created_at FROM users ORDER BY created_at DESC LIMIT 300');
+    const rows = await this.db.query('SELECT id, first_name, last_name, email, phone, account_number, role, store_name, business_type, status, created_at FROM users ORDER BY created_at DESC LIMIT 300');
     return { success: true, data: { users: rows } };
   }
 
+  @Put('users/:id')
+  async updateUser(@Param('id') id: string, @Body() body: any, @Req() req: any) {
+    const userId = Number(id);
+    const existing: any = await this.db.queryOne('SELECT * FROM users WHERE id = ? LIMIT 1', [userId]);
+    if (!existing) throw new NotFoundException('User not found');
+
+    const first_name = (body.first_name ?? existing.first_name ?? '').toString().trim();
+    const last_name = (body.last_name ?? existing.last_name ?? '').toString().trim();
+    const email = (body.email ?? existing.email ?? '').toString().trim().toLowerCase();
+    const phone = body.phone !== undefined ? (body.phone ? String(body.phone).trim() : null) : existing.phone;
+    const account_number = body.account_number !== undefined ? (body.account_number ? String(body.account_number).trim() : null) : existing.account_number;
+    const store_name = body.store_name !== undefined ? (body.store_name ? String(body.store_name).trim() : null) : existing.store_name;
+    const business_type = body.business_type !== undefined ? (body.business_type ? String(body.business_type).trim() : null) : existing.business_type;
+    const role = (body.role ?? existing.role ?? 'client').toString();
+    const status = (body.status ?? existing.status ?? 'active').toString();
+
+    if (!first_name || !last_name) throw new BadRequestException('First and last name are required');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new BadRequestException('Valid email is required');
+    if (!['client', 'seller', 'admin'].includes(role)) throw new BadRequestException('Invalid role');
+    if (!['active', 'inactive', 'pending'].includes(status)) throw new BadRequestException('Invalid status');
+
+    // Prevent an admin from locking themselves out of the console.
+    const actingAdminId = Number(req.user?.id ?? req.user?.sub);
+    if (actingAdminId === userId && (role !== 'admin' || status !== 'active')) {
+      throw new BadRequestException('You cannot remove your own admin access or deactivate your own account');
+    }
+
+    const duplicate: any = await this.db.queryOne('SELECT id FROM users WHERE email = ? AND id <> ? LIMIT 1', [email, userId]);
+    if (duplicate) throw new ConflictException('Email is already used by another user');
+
+    let passwordHash = existing.password;
+    if (body.password !== undefined && String(body.password).length > 0) {
+      const password = String(body.password);
+      if (password.length < 6) throw new BadRequestException('New password must be at least 6 characters');
+      passwordHash = await bcrypt.hash(password, 10);
+    }
+
+    await this.db.execute(
+      `UPDATE users SET first_name=?, last_name=?, email=?, phone=?, account_number=?, role=?, store_name=?, business_type=?, status=?, password=?, updated_at=CURRENT_TIMESTAMP WHERE id=?`,
+      [first_name, last_name, email, phone, account_number, role, store_name, business_type, status, passwordHash, userId]
+    );
+    return { success: true, message: 'User updated' };
+  }
+
   @Put('users/:id/status')
-  async updateUserStatus(@Param('id') id: string, @Body() body: any) {
+  async updateUserStatus(@Param('id') id: string, @Body() body: any, @Req() req: any) {
     const status = (body.status || '').toString();
-    if (!['active','inactive','pending'].includes(status)) return { success: false, message: 'Invalid status' };
-    await this.db.execute('UPDATE users SET status=? WHERE id=?', [status, Number(id)]);
+    if (!['active','inactive','pending'].includes(status)) throw new BadRequestException('Invalid status');
+    const actingAdminId = Number(req.user?.id ?? req.user?.sub);
+    if (actingAdminId === Number(id) && status !== 'active') {
+      throw new BadRequestException('You cannot deactivate your own account');
+    }
+    const res = await this.db.execute('UPDATE users SET status=?, updated_at=CURRENT_TIMESTAMP WHERE id=?', [status, Number(id)]);
+    if (!res.affectedRows) throw new NotFoundException('User not found');
     return { success: true, message: 'User status updated' };
   }
 
